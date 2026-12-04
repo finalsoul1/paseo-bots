@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Text, View } from "react-native";
 import type { Bot } from "../../../shared/bot";
-import { changeWarnings, describeChange } from "../../../shared/changes";
 import type { Proposal, ProposalDecision } from "../../../shared/proposals";
 import { describeSchedule, upcomingRuns } from "../../../shared/routines";
 import { proposalAcceptRpc, proposalDismissRpc, proposalGetRpc, proposalPrepareRpc } from "../../../shared/rpc";
@@ -16,6 +15,7 @@ import { Alert } from "../../panel/controls";
 import { ui } from "../../typography";
 import { useBotSettings } from "../../useBotSettings";
 import { decideProposal } from "../proposal-decision";
+import { changeWarnings, describeChange } from "./change-text";
 import { PlanCard } from "./PlanCard";
 import { CardButton } from "./ui";
 import { t as translate, useT } from "../../i18n";
@@ -165,8 +165,8 @@ function changesView(proposal: Extract<Proposal, { kind: "changes" }>): Proposal
   return {
     titles: { pending: translate("chat.proposal.changesPending"), accepted: translate("chat.proposal.changesApplied"), dismissed: translate("chat.proposal.changesDismissed") },
     description: summary,
-    text: changes.map((change) => `- ${describeChange(change)}`).join("\n"),
-    warnings: changeWarnings(changes),
+    text: changes.map((change) => `- ${describeChange(translate, change)}`).join("\n"),
+    warnings: changeWarnings(translate, changes),
     notes: [translate("chat.proposal.applyChanges", { count: changes.length })],
     action: translate("chat.proposal.applyChangesAction"),
   };
