@@ -9,14 +9,19 @@ import { useOpenLibrary } from "../navigation";
 import { AppAccessSheet } from "./AppAccessSheet";
 import type { PanelProps } from "./BotPanel";
 import { CardNote, PressableRow, RowText, SectionLink, Switch } from "./controls";
+import { useT, type Translate } from "../i18n";
 
-const STATUS_HINT = { connected: null, pending: "Waiting for sign-in", failed: "Sign-in failed. Connect it again in Skills & Tools." } as const;
+function statusHint(t: Translate, status: "connected" | "pending" | "failed"): string | null {
+  if (status === "pending") return t("panel.appsPicker.waitingSignIn");
+  if (status === "failed") return t("panel.appsPicker.signInFailed");
+  return null;
+}
 
 /** A bot's limits on an app in a few words: "Read-only · work". */
-function ruleHint(rule: AppRule | undefined, accounts: readonly AppAccount[], appName: string): string | null {
+function ruleHint(t: Translate, rule: AppRule | undefined, accounts: readonly AppAccount[], appName: string): string | null {
   if (!rule) return null;
   const account = accounts.find((entry) => entry.id === rule.account);
-  const tools = rule.tools === "read" ? "Read-only" : Array.isArray(rule.tools) ? `${rule.tools.length} ${rule.tools.length === 1 ? "tool" : "tools"}` : null;
+  const tools = rule.tools === "read" ? t("panel.appsPicker.readOnly") : Array.isArray(rule.tools) ? t("panel.appsPicker.toolCount", { count: rule.tools.length }) : null;
   return [tools, account ? accountLabel(account, appName) : null].filter(Boolean).join(" · ") || null;
 }
 
@@ -26,6 +31,7 @@ function ruleHint(rule: AppRule | undefined, accounts: readonly AppAccount[], ap
  * opens the bot's limits on the app.
  */
 export function AppsPicker({ colors, bot, localHost, onPatch }: Pick<PanelProps, "colors" | "bot" | "localHost" | "onPatch">) {
+  const t = useT();
   const openLibrary = useOpenLibrary();
   const host = useBotHost(bot.hostId, localHost);
   const status = useAppsStatus();
@@ -40,23 +46,23 @@ export function AppsPicker({ colors, bot, localHost, onPatch }: Pick<PanelProps,
 
   return (
     <SettingsSection
-      title="Connected apps"
-      info="Apps signed in through Composio on this host. Switched-on apps are reachable through the bot's composio MCP server. Open one to limit its tools or keep the bot to one account."
-      trailing={<SectionLink colors={colors} icon="ArrowUpRight" label="Skills & Tools" onPress={() => openLibrary({ kind: "apps" })} />}
+      title={t("panel.appsPicker.connectedApps")}
+      info={t("panel.appsPicker.connectedAppsInfo")}
+      trailing={<SectionLink colors={colors} icon="ArrowUpRight" label={t("panel.common.skillsAndTools")} onPress={() => openLibrary({ kind: "apps" })} />}
     >
       <SettingsCard>
-        {!host.isLocal ? <CardNote colors={colors} text="Only bots on this host can use connected apps" /> : null}
-        {host.isLocal && status.data && !configured ? <CardNote colors={colors} text="Not set up yet" /> : null}
-        {host.isLocal && configured && accounts.isLoading ? <CardNote colors={colors} loading text="Loading..." /> : null}
-        {host.isLocal && configured && !accounts.isLoading && apps.length === 0 ? <CardNote colors={colors} text="No apps connected yet" /> : null}
+        {!host.isLocal ? <CardNote colors={colors} text={t("panel.appsPicker.localOnly")} /> : null}
+        {host.isLocal && status.data && !configured ? <CardNote colors={colors} text={t("panel.appsPicker.notSetUp")} /> : null}
+        {host.isLocal && configured && accounts.isLoading ? <CardNote colors={colors} loading text={t("panel.common.loading")} /> : null}
+        {host.isLocal && configured && !accounts.isLoading && apps.length === 0 ? <CardNote colors={colors} text={t("panel.appsPicker.noApps")} /> : null}
         {host.isLocal && configured
           ? apps.map((app) => (
-              <PressableRow key={app.slug} colors={colors} accessibilityLabel={`${app.name} tools and account`} onPress={() => setEditing(app.slug)}>
+              <PressableRow key={app.slug} colors={colors} accessibilityLabel={t("panel.appsPicker.toolsAndAccount", { name: app.name })} onPress={() => setEditing(app.slug)}>
                 {({ hovered }) => (
                   <>
                     <AppLogo colors={colors} app={app} />
-                    <RowText colors={colors} label={app.name} hint={STATUS_HINT[app.status] ?? ruleHint(bot.appRules[app.slug], appAccounts(app.slug), app.name)} />
-                    <Switch colors={colors} label={`Use ${app.name}`} value={bot.apps.includes(app.slug)} onValueChange={(on) => toggle(app.slug, on)} />
+                    <RowText colors={colors} label={app.name} hint={statusHint(t, app.status) ?? ruleHint(t, bot.appRules[app.slug], appAccounts(app.slug), app.name)} />
+                    <Switch colors={colors} label={t("panel.common.use", { name: app.name })} value={bot.apps.includes(app.slug)} onValueChange={(on) => toggle(app.slug, on)} />
                     <Icon name="ChevronRight" size={14} color={hovered ? colors.foreground : colors.foregroundMuted} />
                   </>
                 )}

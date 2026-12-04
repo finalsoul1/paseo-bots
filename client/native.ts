@@ -4,6 +4,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { useState } from "react";
 import { Alert, Platform } from "react-native";
 import { confirmOnWeb } from "./web";
+import { t } from "./i18n";
 
 type Colors = PluginTheme["colors"];
 
@@ -147,8 +148,8 @@ export interface ConfirmInput {
 
 /** Paseo's confirmDialog (utils/confirm-dialog.ts): Alert on phones, the Electron dialog on desktop, confirm() on web. */
 export async function confirmDialog(input: ConfirmInput): Promise<boolean> {
-  const confirmLabel = input.confirmLabel ?? "Confirm";
-  const cancelLabel = input.cancelLabel ?? "Cancel";
+  const confirmLabel = input.confirmLabel ?? t("app.common.confirm");
+  const cancelLabel = input.cancelLabel ?? t("app.common.cancel");
   if (Platform.OS !== "web") {
     return new Promise<boolean>((resolve) => {
       Alert.alert(

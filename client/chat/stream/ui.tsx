@@ -7,6 +7,7 @@ import { speak, stopSpeaking, useSpeaking } from "../../speech";
 import { ui } from "../../typography";
 import { tooltip } from "../../ui/Tooltip";
 import { ensureStyle } from "../../web";
+import { useT } from "../../i18n";
 
 type Colors = PluginTheme["colors"];
 
@@ -85,7 +86,7 @@ function useShimmer(active: boolean, duration: number): { textProps: object; sty
 export const CopyButton = memo(function CopyButton({
   colors,
   getContent,
-  label = "Copy turn",
+  label,
   style,
 }: {
   colors: Colors;
@@ -95,6 +96,7 @@ export const CopyButton = memo(function CopyButton({
 }) {
   const [copied, setCopied] = useState(false);
   const { hovered, hoverProps } = useHover();
+  const t = useT();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const copy = () => {
@@ -107,7 +109,7 @@ export const CopyButton = memo(function CopyButton({
     });
   };
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={copied ? "Copied" : label} {...tooltip(copied ? "Copied" : "Copy")} onPress={copy} {...hoverProps} style={[{ padding: 4 }, style]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={copied ? t("chat.ui.copied") : label ?? t("chat.ui.copyTurn")} {...tooltip(copied ? t("chat.ui.copied") : t("chat.ui.copy"))} onPress={copy} {...hoverProps} style={[{ padding: 4 }, style]}>
       <Icon name={copied ? "Check" : "Copy"} size={14} color={hovered ? colors.foreground : colors.foregroundMuted} />
     </Pressable>
   );
@@ -123,11 +125,12 @@ export function MessageAction({ colors, icon, label, active = false, onPress }: 
 export function SpeakButton({ colors, text, voice }: { colors: Colors; text: string; voice: string | null }) {
   const speaking = useSpeaking(text);
   const { hovered, hoverProps } = useHover();
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={speaking ? "Stop reading" : "Read aloud"}
-      {...tooltip(speaking ? "Stop reading" : "Read aloud")}
+      accessibilityLabel={speaking ? t("chat.ui.stopReading") : t("chat.ui.readAloud")}
+      {...tooltip(speaking ? t("chat.ui.stopReading") : t("chat.ui.readAloud"))}
       onPress={() => (speaking ? stopSpeaking() : speak(text, text, voice))}
       {...hoverProps}
       style={{ padding: 4, alignSelf: "center" }}

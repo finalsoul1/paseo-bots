@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import { t } from "./i18n";
 
 // Web-only DOM helpers for the composer and avatars: file picking, clipboard images, drag and
 // drop, picture scaling, textarea measuring and focus. Pickers are no-ops off the web.
@@ -260,7 +261,7 @@ function readBase64(file: DomFile): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? "").replace(/^data:[^,]*,/, ""));
-    reader.onerror = () => reject(new Error(`Couldn't read ${file.name}.`));
+    reader.onerror = () => reject(new Error(t("app.files.readFailed", { name: file.name })));
     reader.readAsDataURL(file);
   });
 }
@@ -302,7 +303,7 @@ export async function squareImage(source: string, size: number): Promise<string>
   canvas.width = size;
   canvas.height = size;
   const context = canvas.getContext("2d");
-  if (!side || !context) throw new Error("That picture couldn't be read.");
+  if (!side || !context) throw new Error(t("app.files.pictureFailed"));
   context.imageSmoothingQuality = "high";
   context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
   return canvas.toDataURL("image/webp", 0.85);

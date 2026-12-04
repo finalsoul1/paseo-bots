@@ -16,6 +16,7 @@ import {
   type QuestionFormQuestion,
 } from "./question";
 import { isWeb, Spinner } from "./ui";
+import { useT } from "../../i18n";
 
 type Colors = PluginTheme["colors"];
 
@@ -30,6 +31,7 @@ interface QuestionFormCardProps {
 /** Paseo's QuestionFormCard (components/question-form-card.tsx). */
 export function QuestionFormCard({ colors, input, compact, isResponding, onRespond }: QuestionFormCardProps) {
   const tokens = nativeTokens(colors);
+  const t = useT();
   const questions = useMemo(() => parseQuestionFormQuestions(input), [input]);
   const [selections, setSelections] = useState<Record<number, Set<number>>>({});
   const [otherTexts, setOtherTexts] = useState<Record<number, string>>({});
@@ -45,8 +47,8 @@ export function QuestionFormCard({ colors, input, compact, isResponding, onRespo
   const activeAnswered = isQuestionAnswered(question, index, selections, otherTexts);
   const isLast = index === questions.length - 1;
   const primaryDisabled = isResponding || (isLast ? !allAnswered : !activeAnswered);
-  const primaryLabel = isLast ? "Submit" : "Next";
-  const dismissLabel = resolveDismissLabel(questions);
+  const primaryLabel = isLast ? t("chat.question.submit") : t("chat.question.next");
+  const dismissLabel = resolveDismissLabel(questions, t("chat.question.dismiss"));
   const selected = selections[index] ?? new Set<number>();
   const otherText = otherTexts[index] ?? "";
 
@@ -103,7 +105,7 @@ export function QuestionFormCard({ colors, input, compact, isResponding, onRespo
     submit();
   };
 
-  const placeholder = question.placeholder ?? (question.options.length === 0 ? "Type your answer..." : "Other...");
+  const placeholder = question.placeholder ?? (question.options.length === 0 ? t("chat.question.typeAnswer") : t("chat.question.other"));
 
   return (
     <View style={{ padding: 12, borderRadius: 8, borderWidth: 1, gap: 12, backgroundColor: colors.surface1, borderColor: colors.border }}>
@@ -229,10 +231,11 @@ export function QuestionFormCard({ colors, input, compact, isResponding, onRespo
 
 function NavButton({ colors, label, index, total, active, answered, disabled, onPress }: { colors: Colors; label: string; index: number; total: number; active: boolean; answered: boolean; disabled: boolean; onPress(): void }) {
   const [hovered, setHovered] = useState(false);
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="tab"
-      accessibilityLabel={`Question ${index + 1} of ${total}`}
+      accessibilityLabel={t("chat.question.position", { index: index + 1, total })}
       accessibilityState={{ selected: active }}
       onPress={onPress}
       disabled={disabled}

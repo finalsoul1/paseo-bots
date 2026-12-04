@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Dimensions, Easing, PanResponder, Platform, View } from "react-native";
+import { t } from "../i18n";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 type PointerListener = (event: { clientX: number }) => void;
@@ -46,7 +47,7 @@ export function ResizeHandle({ side, width, onResize, onCommit }: { side: "left"
   return (
     <View
       accessibilityRole="adjustable"
-      accessibilityLabel="Resize"
+      accessibilityLabel={t("app.common.resize")}
       onPointerDown={begin}
       style={[{ position: "absolute", top: 0, bottom: 0, width: 10, zIndex: 10, [side]: -5 }, { cursor: "col-resize" } as object]}
     />

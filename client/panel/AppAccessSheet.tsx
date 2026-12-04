@@ -10,6 +10,7 @@ import { appsToolsRpc } from "../../shared/rpc";
 import { APPS_KEY } from "../library/apps";
 import { errorText } from "../native";
 import { Button, CardNote, SearchField, SectionMeta, SheetActions } from "./controls";
+import { useT } from "../i18n";
 
 type Colors = PluginTheme["colors"];
 type Mode = "all" | "read" | "chosen";
@@ -34,6 +35,7 @@ export function AppAccessSheet({
   onClose(): void;
   onSave(rule: AppRule): void;
 }) {
+  const t = useT();
   const appTools = useRpc(appsToolsRpc);
   const tools = useQuery({ queryKey: [...APPS_KEY, "tools", app.slug], queryFn: () => appTools({ slug: app.slug }), staleTime: 10 * 60_000 });
   const list = tools.data?.tools ?? [];
@@ -56,48 +58,48 @@ export function AppAccessSheet({
     <Modal title={app.name} open onOpenChange={(open) => !open && onClose()}>
       <Modal.Content contentContainerStyle={{ gap: 0 }}>
         {accounts.length > 1 ? (
-          <SettingsSection title="Account" info="With any account, the bot picks one by its name.">
+          <SettingsSection title={t("panel.appAccess.account")} info={t("panel.appAccess.accountInfo")}>
             <SettingsCard>
               <SettingsSelect
-                label="Account"
+                label={t("panel.appAccess.account")}
                 value={account ?? ""}
-                options={[{ label: "Any account", value: "" }, ...accounts.map((entry) => ({ label: accountLabel(entry, app.name), value: entry.id }))]}
+                options={[{ label: t("panel.appAccess.anyAccount"), value: "" }, ...accounts.map((entry) => ({ label: accountLabel(entry, app.name), value: entry.id }))]}
                 onValueChange={(value) => setAccount(value || null)}
               />
             </SettingsCard>
           </SettingsSection>
         ) : null}
-        <SettingsSection title="Tools" info="Read-only allows the tools Composio marks as only reading, including ones it adds later.">
+        <SettingsSection title={t("panel.appAccess.tools")} info={t("panel.appAccess.toolsInfo")}>
           <SettingsCard>
             <SettingsSelect
-              label="Allowed tools"
-              hint={mode === "read" && tools.data ? `${readOnly.length} of ${list.length} tools` : undefined}
+              label={t("panel.appAccess.allowedTools")}
+              hint={mode === "read" && tools.data ? t("panel.appAccess.readOfTotal", { count: readOnly.length, total: list.length }) : undefined}
               value={mode}
               options={[
-                { label: "All tools", value: "all" },
-                { label: "Read-only", value: "read" },
-                { label: "Chosen tools", value: "chosen" },
+                { label: t("panel.appAccess.allTools"), value: "all" },
+                { label: t("panel.appAccess.readOnly"), value: "read" },
+                { label: t("panel.appAccess.chosenTools"), value: "chosen" },
               ]}
               onValueChange={(value) => pick(value as Mode)}
             />
           </SettingsCard>
         </SettingsSection>
         {mode === "chosen" ? (
-          <SettingsSection title="Chosen tools" trailing={tools.data ? <SectionMeta colors={colors} text={`${chosen.length} of ${list.length}`} /> : undefined}>
+          <SettingsSection title={t("panel.appAccess.chosenTools")} trailing={tools.data ? <SectionMeta colors={colors} text={t("panel.appAccess.chosenOfTotal", { count: chosen.length, total: list.length })} /> : undefined}>
             {list.length > 12 ? (
               <View style={{ marginBottom: 12 }}>
-                <SearchField colors={colors} value={query} onChangeText={setQuery} placeholder={`Search ${app.name} tools`} />
+                <SearchField colors={colors} value={query} onChangeText={setQuery} placeholder={t("panel.appAccess.searchTools", { app: app.name })} />
               </View>
             ) : null}
             <SettingsCard>
-              {tools.isLoading ? <CardNote colors={colors} loading text="Loading tools..." /> : null}
+              {tools.isLoading ? <CardNote colors={colors} loading text={t("panel.appAccess.loadingTools")} /> : null}
               {tools.error ? <CardNote colors={colors} text={errorText(tools.error)} /> : null}
-              {tools.data && shown.length === 0 ? <CardNote colors={colors} text={needle ? "No tools match" : "This app has no tools"} /> : null}
+              {tools.data && shown.length === 0 ? <CardNote colors={colors} text={needle ? t("panel.appAccess.noToolsMatch") : t("panel.appAccess.noTools")} /> : null}
               {shown.map((tool) => (
                 <SettingsSwitch
                   key={tool.slug}
                   label={tool.name}
-                  hint={tool.readOnly ? `${tool.slug} · read-only` : tool.slug}
+                  hint={tool.readOnly ? t("panel.appAccess.readOnlySlug", { slug: tool.slug }) : tool.slug}
                   value={chosen.includes(tool.slug)}
                   onValueChange={(on) => setChosen((current) => (on ? [...current, tool.slug] : current.filter((slug) => slug !== tool.slug)))}
                 />
@@ -106,8 +108,8 @@ export function AppAccessSheet({
           </SettingsSection>
         ) : null}
         <SheetActions>
-          <Button colors={colors} variant="ghost" label="Cancel" onPress={onClose} />
-          <Button colors={colors} variant="default" label="Save" disabled={mode === "chosen" && chosen.length === 0} onPress={() => onSave({ tools: mode === "chosen" ? chosen : mode, account })} />
+          <Button colors={colors} variant="ghost" label={t("panel.common.cancel")} onPress={onClose} />
+          <Button colors={colors} variant="default" label={t("panel.common.save")} disabled={mode === "chosen" && chosen.length === 0} onPress={() => onSave({ tools: mode === "chosen" ? chosen : mode, account })} />
         </SheetActions>
       </Modal.Content>
     </Modal>

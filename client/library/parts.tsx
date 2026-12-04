@@ -9,6 +9,7 @@ import { confirmDialog, nativeTokens, useHover } from "../native";
 import { CardNote, RowText, Switch } from "../panel/controls";
 import { ui } from "../typography";
 import { tooltip } from "../ui/Tooltip";
+import { useT } from "../i18n";
 
 type Colors = PluginTheme["colors"];
 
@@ -25,7 +26,9 @@ export function PageTitle({ colors, title }: { colors: Colors; title: string }) 
 }
 
 /** Paseo's BackHeader on compact: 56 high, ArrowLeft 20 in a 12-padded target, the title in ScreenTitle style. */
-export function BackBar({ colors, title, backLabel = "Back to Skills & Tools", onBack }: { colors: Colors; title: string; backLabel?: string; onBack(): void }) {
+export function BackBar({ colors, title, backLabel: label, onBack }: { colors: Colors; title: string; backLabel?: string; onBack(): void }) {
+  const t = useT();
+  const backLabel = label ?? t("library.parts.backToSkills");
   const { hovered, hoverProps } = useHover();
   return (
     <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface0 }}>
@@ -48,16 +51,17 @@ export function BackBar({ colors, title, backLabel = "Back to Skills & Tools", o
 }
 
 /** Every bot with a switch for this library item. */
-export function BotsCard({ colors, bots, uses, noun, onToggle }: { colors: Colors; bots: Bot[]; uses(bot: Bot): boolean; noun: string; onToggle(bot: Bot, on: boolean): void }) {
+export function BotsCard({ colors, bots, uses, info, onToggle }: { colors: Colors; bots: Bot[]; uses(bot: Bot): boolean; info: string; onToggle(bot: Bot, on: boolean): void }) {
+  const t = useT();
   return (
-    <SettingsSection title="Bots" info={`Switched-on bots get this ${noun} in every new chat.`}>
+    <SettingsSection title={t("library.parts.bots")} info={info}>
       <SettingsCard>
-        {bots.length === 0 ? <CardNote colors={colors} text="No bots yet" /> : null}
+        {bots.length === 0 ? <CardNote colors={colors} text={t("library.parts.noBots")} /> : null}
         {bots.map((bot) => (
           <View key={bot.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16, minHeight: 56 }}>
             <Avatar avatar={bot.avatar} size={24} />
-            <RowText colors={colors} label={bot.name || "Untitled bot"} hint={bot.archived ? "Archived" : bot.title || null} />
-            <Switch colors={colors} label={`Use in ${bot.name}`} value={uses(bot)} onValueChange={(next) => onToggle(bot, next)} />
+            <RowText colors={colors} label={bot.name || t("library.parts.untitledBot")} hint={bot.archived ? t("library.parts.archived") : bot.title || null} />
+            <Switch colors={colors} label={t("library.parts.useIn", { name: bot.name })} value={uses(bot)} onValueChange={(next) => onToggle(bot, next)} />
           </View>
         ))}
       </SettingsCard>
@@ -67,8 +71,9 @@ export function BotsCard({ colors, bots, uses, noun, onToggle }: { colors: Color
 
 /** A "Danger zone" section with one confirmed destructive action (host-page.tsx). */
 export function DangerZone({ label, hint, actionLabel, confirmTitle, confirmMessage, onConfirm }: { label: string; hint: string; actionLabel: string; confirmTitle: string; confirmMessage: string; onConfirm(): void }) {
+  const t = useT();
   return (
-    <SettingsSection title="Danger zone">
+    <SettingsSection title={t("library.parts.dangerZone")}>
       <SettingsCard>
         <SettingsAction
           label={label}

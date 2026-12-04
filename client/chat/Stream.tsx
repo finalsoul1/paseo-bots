@@ -29,6 +29,7 @@ import { buildRows, chatKeyboardDismissMode, findRows, groupToolRows, layoutStre
 import { CompletedTurnFooter, RowContent, RowFrame, WorkingIndicator, type RowContext } from "./stream/rows";
 import { SecondaryButton } from "./stream/ui";
 import { tooltip } from "../ui/Tooltip";
+import { useT } from "../i18n";
 import { scrollWebListToEnd, watchWebListSize } from "../web";
 
 type Colors = PluginTheme["colors"];
@@ -76,6 +77,7 @@ function isTurnRunning(chat: ChatState): boolean {
 
 export function ChatStream({ colors, chat, api, agentId, compact, platform, typeVersion, onOpenChat, onOpenBotChat, botId, voice, findOpen = false, onCloseFind, onUseDraft, onQuote, onBookmark, bookmarkedRows, revealBookmark, onRevealComplete }: ChatStreamProps) {
   const toast = useToast();
+  const t = useT();
   const running = isTurnRunning(chat);
   const inverted = platform !== "web";
   const list = useRef<NativeFlatList<StreamLayoutItem>>(null);
@@ -261,14 +263,14 @@ export function ChatStream({ colors, chat, api, agentId, compact, platform, type
       if (bookmarkMatchesRow(revealBookmark, layout.items[index]!.row)) {
         setBookmarkHighlight(revealBookmark.rowKey);
         reveal(index);
-      } else toast.error("This chat's history has changed and the original saved message is no longer available.");
+      } else toast.error(t("chat.stream.bookmarkChanged"));
       onRevealComplete?.();
       return;
     }
     if (chat.error) { bookmarkPage.current = null; return; }
     if (bookmarkPages >= bookmarkBudget) return;
     if (!chat.hasOlder) {
-      toast.error("This saved message is no longer in the chat history. You can remove its bookmark from Saved messages.");
+      toast.error(t("chat.stream.bookmarkGone"));
       onRevealComplete?.();
       return;
     }
@@ -352,9 +354,9 @@ export function ChatStream({ colors, chat, api, agentId, compact, platform, type
       } : {})}
     >
       {revealBookmark ? <View style={{ padding: 10, gap: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", borderBottomWidth: 1, borderBottomColor: colors.border }}>
-        <Text style={{ flex: 1, minWidth: 160, color: colors.foregroundMuted, fontSize: ui(13) }}>{chat.error ? "Could not load the saved message. Retry the chat sync below." : bookmarkPages >= bookmarkBudget ? `Searched ${bookmarkPages} older pages. The saved message may be further back.` : "Finding saved message…"}</Text>
-        {bookmarkPages >= bookmarkBudget ? <SecondaryButton colors={colors} label="Keep looking" onPress={() => setBookmarkBudget((value) => value + 25)} /> : null}
-        <SecondaryButton colors={colors} label="Cancel" onPress={() => onRevealComplete?.()} />
+        <Text style={{ flex: 1, minWidth: 160, color: colors.foregroundMuted, fontSize: ui(13) }}>{chat.error ? t("chat.stream.bookmarkLoadFailed") : bookmarkPages >= bookmarkBudget ? t("chat.stream.bookmarkSearched", { count: bookmarkPages }) : t("chat.stream.bookmarkFinding")}</Text>
+        {bookmarkPages >= bookmarkBudget ? <SecondaryButton colors={colors} label={t("chat.stream.keepLooking")} onPress={() => setBookmarkBudget((value) => value + 25)} /> : null}
+        <SecondaryButton colors={colors} label={t("chat.stream.cancel")} onPress={() => onRevealComplete?.()} />
       </View> : null}
       {findOpen ? (
         <FindBar
@@ -429,6 +431,7 @@ const StreamItem = memo(function StreamItem({ item, context, typeVersion }: { it
 function ScrollToBottomButton({ colors, visible, onPress }: { colors: Colors; visible: boolean; onPress(): void }) {
   const opacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
   const [mounted, setMounted] = useState(visible);
+  const t = useT();
   useEffect(() => {
     if (visible) setMounted(true);
     if (Platform.OS === "android") {
@@ -447,8 +450,8 @@ function ScrollToBottomButton({ colors, visible, onPress }: { colors: Colors; vi
       <Animated.View style={{ opacity }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Scroll to bottom"
-          {...tooltip("Scroll to bottom")}
+          accessibilityLabel={t("chat.stream.scrollToBottom")}
+          {...tooltip(t("chat.stream.scrollToBottom"))}
           onPress={onPress}
           style={{
             width: 48,
@@ -473,6 +476,7 @@ function ScrollToBottomButton({ colors, visible, onPress }: { colors: Colors; vi
 
 /** agent-panel.tsx TimelineSyncErrorCallout. */
 function SyncErrorCallout({ colors, retrying, onRetry }: { colors: Colors; retrying: boolean; onRetry(): void }) {
+  const t = useT();
   return (
     <View style={{ width: "100%", alignItems: "center", paddingHorizontal: 16, paddingTop: 8 }}>
       <View style={{ width: "100%", maxWidth: CONTENT_MAX_WIDTH }}>
@@ -490,8 +494,8 @@ function SyncErrorCallout({ colors, retrying, onRetry }: { colors: Colors; retry
             paddingHorizontal: 16,
           }}
         >
-          <Text style={{ color: colors.foregroundMuted, fontSize: ui(14) }}>Couldn't refresh agent history.</Text>
-          <SecondaryButton colors={colors} label={retrying ? "Retrying…" : "Retry"} disabled={retrying} onPress={onRetry} />
+          <Text style={{ color: colors.foregroundMuted, fontSize: ui(14) }}>{t("chat.stream.syncFailed")}</Text>
+          <SecondaryButton colors={colors} label={retrying ? t("chat.stream.retrying") : t("chat.stream.retry")} disabled={retrying} onPress={onRetry} />
         </View>
       </View>
     </View>
@@ -503,6 +507,7 @@ function SyncErrorCallout({ colors, retrying, onRetry }: { colors: Colors; retry
  * plugin API can't unarchive an agent, so the callout only says so.
  */
 function ArchivedCallout({ colors, compact }: { colors: Colors; compact: boolean }) {
+  const t = useT();
   return (
     <View style={{ width: "100%", alignItems: "center", paddingHorizontal: 16, paddingTop: 16 }}>
       <View style={{ width: "100%", maxWidth: CONTENT_MAX_WIDTH }}>
@@ -520,7 +525,7 @@ function ArchivedCallout({ colors, compact }: { colors: Colors; compact: boolean
             paddingHorizontal: compact ? 16 : 24,
           }}
         >
-          <Text style={{ color: colors.foregroundMuted, fontSize: ui(14) }}>This agent is archived</Text>
+          <Text style={{ color: colors.foregroundMuted, fontSize: ui(14) }}>{t("chat.stream.archived")}</Text>
         </View>
       </View>
     </View>

@@ -13,17 +13,22 @@ import { MemorySection, PlaybooksSection, SkillsSection, SoulSection } from "./K
 import { HistorySection, OverviewSection, UsageSection } from "./OverviewSections";
 import { RoutinesSection } from "./RoutinesSection";
 import { tooltip } from "../ui/Tooltip";
+import { t as translateNow, translate, useT, type Translate } from "../i18n";
+import type { en as panelText } from "../i18n/panel";
+import { botProblemText } from "../i18n/format";
 
 type Colors = PluginTheme["colors"];
 
 export type SectionId = "overview" | "identity" | "soul" | "skills" | "playbooks" | "memory" | "routines" | "access" | "model" | "permissions" | "history" | "usage";
 
+type RowId = keyof typeof panelText.botPanel.rows;
+type GroupId = keyof typeof panelText.botPanel.groups;
+
 interface SectionEntry {
   id: SectionId;
-  label: string;
   icon: string;
   /** Setting names inside the section; search matches and lists them. */
-  rows: string[];
+  rows: RowId[];
   keywords: string;
   /** Browsing rather than settings: opens as a modal instead of a page. */
   modal?: boolean;
@@ -31,48 +36,57 @@ interface SectionEntry {
 
 // OpenMausBot's order (bot-settings/sections.ts), minus sections Paseo has no equivalent for,
 // grouped like Paseo's settings sidebar.
-const GROUPS: { label: string; sections: SectionEntry[] }[] = [
+const GROUPS: { id: GroupId; sections: SectionEntry[] }[] = [
   {
-    label: "Bot",
+    id: "bot",
     sections: [
-      { id: "overview", label: "Overview", icon: "LayoutDashboard", rows: ["Set up with the bot", "System prompt"], keywords: "summary setup prompt preview tokens" },
-      { id: "identity", label: "Identity", icon: "IdCard", rows: ["Avatar", "Colour", "Shape", "Image URL", "Name", "Title", "Blurb", "Voice", "Read replies aloud"], keywords: "description picture color face upload generate speech speak tts" },
-      { id: "soul", label: "Soul", icon: "ScrollText", rows: ["Standing instructions"], keywords: "system prompt soul behaviour behavior" },
+      { id: "overview", icon: "LayoutDashboard", rows: ["setUp", "systemPrompt"], keywords: "summary setup prompt preview tokens" },
+      { id: "identity", icon: "IdCard", rows: ["avatar", "colour", "shape", "imageUrl", "name", "title", "blurb", "voice", "readRepliesAloud"], keywords: "description picture color face upload generate speech speak tts" },
+      { id: "soul", icon: "ScrollText", rows: ["standingInstructions"], keywords: "system prompt soul behaviour behavior" },
     ],
   },
   {
-    label: "Knowledge",
+    id: "knowledge",
     sections: [
-      { id: "skills", label: "Skills", icon: "Puzzle", rows: ["Library skills"], keywords: "skill github SKILL.md library" },
-      { id: "playbooks", label: "Playbooks", icon: "BookOpenCheck", rows: ["New playbook", "Trigger words", "Steps"], keywords: "playbook process guidance triggers steps procedure" },
-      { id: "memory", label: "Memory", icon: "Brain", rows: ["MEMORY.md", "Topic files", "Changes", "Daily log", "New topic file"], keywords: "memory notes remember undo journal log" },
+      { id: "skills", icon: "Puzzle", rows: ["librarySkills"], keywords: "skill github SKILL.md library" },
+      { id: "playbooks", icon: "BookOpenCheck", rows: ["newPlaybook", "triggerWords", "steps"], keywords: "playbook process guidance triggers steps procedure" },
+      { id: "memory", icon: "Brain", rows: ["memoryMd", "topicFiles", "changes", "dailyLog", "newTopicFile"], keywords: "memory notes remember undo journal log" },
     ],
   },
   {
-    label: "Automation",
-    sections: [{ id: "routines", label: "Routines", icon: "CalendarClock", rows: ["New routine", "Cadence", "Run now"], keywords: "schedule routine daily interval cron automation" }],
+    id: "automation",
+    sections: [{ id: "routines", icon: "CalendarClock", rows: ["newRoutine", "cadence", "runNow"], keywords: "schedule routine daily interval cron automation" }],
   },
   {
-    label: "Agent",
+    id: "agent",
     sections: [
-      { id: "access", label: "Access", icon: "KeyRound", rows: ["Working folder", "Paseo tools", "MCP servers", "Connected apps", "Always allowed"], keywords: "folder directory path mcp tools apps composio gmail slack grants library" },
-      { id: "model", label: "Model", icon: "Sparkles", rows: ["Host", "Agent profile", "Provider", "Model", "Thinking"], keywords: "effort reasoning" },
-      { id: "permissions", label: "Permissions", icon: "Shield", rows: ["Mode", "Contact other bots", "Allowed commands"], keywords: "approval permissions ask auto bots contact delegate commands allowlist shell" },
+      { id: "access", icon: "KeyRound", rows: ["workingFolder", "paseoTools", "mcpServers", "connectedApps", "alwaysAllowed"], keywords: "folder directory path mcp tools apps composio gmail slack grants library" },
+      { id: "model", icon: "Sparkles", rows: ["host", "agentProfile", "provider", "model", "thinking"], keywords: "effort reasoning" },
+      { id: "permissions", icon: "Shield", rows: ["mode", "contactOtherBots", "allowedCommands"], keywords: "approval permissions ask auto bots contact delegate commands allowlist shell" },
     ],
   },
   {
-    label: "Activity",
+    id: "activity",
     sections: [
-      { id: "history", label: "History", icon: "History", rows: ["Earlier versions"], keywords: "undo restore changes", modal: true },
-      { id: "usage", label: "Usage", icon: "ChartNoAxesColumn", rows: ["Chats", "Tokens", "Cost"], keywords: "usage", modal: true },
+      { id: "history", icon: "History", rows: ["earlierVersions"], keywords: "undo restore changes", modal: true },
+      { id: "usage", icon: "ChartNoAxesColumn", rows: ["chats", "tokens", "cost"], keywords: "usage", modal: true },
     ],
   },
 ];
 
 const SECTIONS = GROUPS.flatMap((group) => group.sections);
 
+const sectionLabel = (t: Translate, id: SectionId) => t(`panel.botPanel.sections.${id}`);
+const rowLabel = (t: Translate, id: RowId) => t(`panel.botPanel.rows.${id}`);
+
+/** Searches match the shown language and English, so English setting names keep working. */
+function searchable(t: Translate, text: (t: Translate) => string): string {
+  return `${text(t)} ${text((key, params) => translate("en", key, params))}`.toLowerCase();
+}
+
 export function botSectionTitle(id: string | undefined): string | null {
-  return SECTIONS.find((entry) => entry.id === id && !entry.modal)?.label ?? null;
+  const entry = SECTIONS.find((section) => section.id === id && !section.modal);
+  return entry ? sectionLabel(translateNow, entry.id) : null;
 }
 
 export interface PanelProps {
@@ -109,11 +123,12 @@ interface BotPanelProps extends PanelProps {
  * section list, and a pushed detail page whose header carries a back arrow.
  */
 export function BotPanel(props: BotPanelProps) {
+  const t = useT();
   const { colors, bot, localHost, section, onSection, onClose, bottomInset } = props;
   const compact = useCompact(props.compact);
   const [query, setQuery] = useState("");
   const host = useBotHost(bot.hostId, localHost);
-  const problems = botProblems(bot, host.isLocal);
+  const problems = botProblems(bot, host.isLocal, botProblemText(t));
   const open = section ? SECTIONS.find((entry) => entry.id === section && !entry.modal) : undefined;
   const [sheet, setSheet] = useState<SectionEntry | null>(null);
   const choose = (entry: SectionEntry) => (entry.modal ? setSheet(entry) : onSection(entry.id));
@@ -121,7 +136,7 @@ export function BotPanel(props: BotPanelProps) {
   if (open) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.surface0 }}>
-        {props.hostHeader ? null : <PanelHeader colors={colors} compact={compact} title={open.label} onBack={() => onSection(null)} onClose={onClose} />}
+        {props.hostHeader ? null : <PanelHeader colors={colors} compact={compact} title={sectionLabel(t, open.id)} onBack={() => onSection(null)} onClose={onClose} />}
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: 24, paddingBottom: 32 + bottomInset }}>
           {renderSection(open.id, props)}
         </ScrollView>
@@ -132,19 +147,19 @@ export function BotPanel(props: BotPanelProps) {
   const needle = query.trim().toLowerCase();
   const matches = needle
     ? SECTIONS.flatMap((entry) => {
-        const rows = entry.rows.filter((row) => row.toLowerCase().includes(needle));
-        const hit = rows.length > 0 || `${entry.label} ${entry.keywords}`.toLowerCase().includes(needle);
-        return hit ? [{ entry, rows }] : [];
+        const rows = entry.rows.filter((row) => searchable(t, (tr) => rowLabel(tr, row)).includes(needle));
+        const hit = rows.length > 0 || `${searchable(t, (tr) => sectionLabel(tr, entry.id))} ${entry.keywords.toLowerCase()}`.includes(needle);
+        return hit ? [{ entry, rows: rows.map((row) => rowLabel(t, row)) }] : [];
       })
     : [];
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface0 }}>
-      {props.hostHeader ? null : <PanelHeader colors={colors} compact={compact} title={bot.name || "Untitled bot"} onClose={onClose} />}
+      {props.hostHeader ? null : <PanelHeader colors={colors} compact={compact} title={bot.name || t("panel.botPanel.untitledBot")} onClose={onClose} />}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 + bottomInset }}>
         <View style={{ paddingHorizontal: 8, paddingTop: 8, gap: 8 }}>
-          <SearchField colors={colors} value={query} onChangeText={setQuery} placeholder="Search settings" />
-          {problems.length > 0 ? <Alert colors={colors} variant="warning" title="Needs attention" description={problems} /> : null}
+          <SearchField colors={colors} value={query} onChangeText={setQuery} placeholder={t("panel.botPanel.searchSettings")} />
+          {problems.length > 0 ? <Alert colors={colors} variant="warning" title={t("panel.botPanel.needsAttention")} description={problems} /> : null}
         </View>
         {needle ? (
           <View style={{ paddingVertical: 8, paddingHorizontal: 8, gap: 2 }}>
@@ -152,13 +167,13 @@ export function BotPanel(props: BotPanelProps) {
               <SectionRow key={entry.id} colors={colors} compact={compact} entry={entry} hint={rows.join(", ")} onPress={() => choose(entry)} />
             ))}
             {matches.length === 0 ? (
-              <Text style={{ fontSize: ui(14), color: colors.foregroundMuted, textAlign: "center", paddingVertical: 32 }}>No settings match "{query.trim()}"</Text>
+              <Text style={{ fontSize: ui(14), color: colors.foregroundMuted, textAlign: "center", paddingVertical: 32 }}>{t("panel.botPanel.noMatch", { query: query.trim() })}</Text>
             ) : null}
           </View>
         ) : (
           GROUPS.map((group) => (
-            <View key={group.label} style={{ paddingVertical: 8, paddingHorizontal: 8, gap: 2 }}>
-              <Text style={{ fontSize: ui(14), color: nativeTokens(colors).foregroundExtraMuted, paddingHorizontal: 8, paddingVertical: 4 }}>{group.label}</Text>
+            <View key={group.id} style={{ paddingVertical: 8, paddingHorizontal: 8, gap: 2 }}>
+              <Text style={{ fontSize: ui(14), color: nativeTokens(colors).foregroundExtraMuted, paddingHorizontal: 8, paddingVertical: 4 }}>{t(`panel.botPanel.groups.${group.id}`)}</Text>
               {group.sections.map((entry) => (
                 <SectionRow key={entry.id} colors={colors} compact={compact} entry={entry} onPress={() => choose(entry)} />
               ))}
@@ -167,7 +182,7 @@ export function BotPanel(props: BotPanelProps) {
         )}
       </ScrollView>
       {sheet ? (
-        <Modal title={sheet.label} open onOpenChange={(next) => !next && setSheet(null)}>
+        <Modal title={sectionLabel(t, sheet.id)} open onOpenChange={(next) => !next && setSheet(null)}>
           <Modal.Content>{renderSection(sheet.id, props)}</Modal.Content>
         </Modal>
       ) : null}
@@ -210,11 +225,13 @@ function renderSection(id: SectionId, props: PanelProps): ReactNode {
  * drill-in chevron when the detail replaces the list. Touch-sized (36) on compact.
  */
 function SectionRow({ colors, compact, entry, hint, onPress }: { colors: Colors; compact: boolean; entry: SectionEntry; hint?: string; onPress(): void }) {
+  const t = useT();
+  const label = sectionLabel(t, entry.id);
   const { hovered, hoverProps } = useHover();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={entry.label}
+      accessibilityLabel={label}
       onPress={onPress}
       {...hoverProps}
       style={({ pressed }) => ({
@@ -231,7 +248,7 @@ function SectionRow({ colors, compact, entry, hint, onPress }: { colors: Colors;
       <Icon name={entry.icon} size={16} color={hovered ? colors.foreground : colors.foregroundMuted} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={{ fontSize: ui(14), color: hovered ? colors.foreground : colors.foregroundMuted }}>
-          {entry.label}
+          {label}
         </Text>
         {hint ? (
           <Text numberOfLines={1} style={{ fontSize: ui(12), color: colors.foregroundMuted }}>
@@ -250,6 +267,7 @@ function SectionRow({ colors, compact, entry, hint, onPress }: { colors: Colors;
  * the title is ScreenTitle (14pt, weight 300 desktop / 400 compact).
  */
 function PanelHeader({ colors, compact, title, onBack, onClose }: { colors: Colors; compact: boolean; title: string; onBack?: () => void; onClose(): void }) {
+  const t = useT();
   return (
     <View
       style={{
@@ -264,11 +282,11 @@ function PanelHeader({ colors, compact, title, onBack, onClose }: { colors: Colo
         backgroundColor: colors.surface0,
       }}
     >
-      {onBack ? <HeaderButton colors={colors} compact={compact} icon="ArrowLeft" label="Back to bot settings" iconSize={20} onPress={onBack} /> : null}
+      {onBack ? <HeaderButton colors={colors} compact={compact} icon="ArrowLeft" label={t("panel.botPanel.backToSettings")} iconSize={20} onPress={onBack} /> : null}
       <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: ui(14), fontWeight: compact ? "400" : "300", color: colors.foreground }}>
         {title}
       </Text>
-      <HeaderButton colors={colors} compact={compact} icon="X" label="Close bot settings" iconSize={18} onPress={onClose} />
+      <HeaderButton colors={colors} compact={compact} icon="X" label={t("panel.botPanel.closeSettings")} iconSize={18} onPress={onClose} />
     </View>
   );
 }

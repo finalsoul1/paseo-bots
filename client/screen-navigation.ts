@@ -1,17 +1,18 @@
 import type { PluginOpenScreenInput, PluginScreenLocation, PluginScreenParams } from "@getpaseo/plugin/client";
 import type { LibraryTarget } from "./navigation";
 import { newUuid } from "../shared/uuid";
+import { t, type Key } from "./i18n";
 
 export type BotScreen = "bots" | "bot-chat" | "bot-settings" | "bot-section" | "bot-library" | "bot-library-item" | "bot-teams";
 
-export const BOT_SCREENS: { id: BotScreen; title: string }[] = [
-  { id: "bots", title: "Bots" },
-  { id: "bot-chat", title: "Chat" },
-  { id: "bot-settings", title: "Bot settings" },
-  { id: "bot-section", title: "Bot settings" },
-  { id: "bot-library", title: "Skills & Tools" },
-  { id: "bot-library-item", title: "Skills & Tools" },
-  { id: "bot-teams", title: "Team map" },
+export const BOT_SCREENS: { id: BotScreen; titleKey: Extract<Key, `app.screens.${string}`> }[] = [
+  { id: "bots", titleKey: "app.screens.bots" },
+  { id: "bot-chat", titleKey: "app.screens.chat" },
+  { id: "bot-settings", titleKey: "app.screens.botSettings" },
+  { id: "bot-section", titleKey: "app.screens.botSettings" },
+  { id: "bot-library", titleKey: "app.screens.library" },
+  { id: "bot-library-item", titleKey: "app.screens.library" },
+  { id: "bot-teams", titleKey: "app.screens.teamMap" },
 ];
 
 /** Layout changes rebuild selection objects but must not invalidate the same in-flight draft. */
@@ -54,17 +55,17 @@ export function resolveBotScreen(screen: BotScreen, params: PluginScreenParams):
 export function parentScreen(screen: BotScreen, params: PluginScreenParams): { label: string; target: PluginOpenScreenInput } | null {
   if (screen === "bots") return null;
   if (screen === "bot-section" && params.botId) {
-    return { label: "Bot settings", target: { screenId: "bot-settings", params: { botId: params.botId, title: "Bot settings" } } };
+    return { label: t("app.screens.botSettings"), target: { screenId: "bot-settings", params: { botId: params.botId, title: t("app.screens.botSettings") } } };
   }
-  if (screen === "bot-library-item") return { label: "Skills & Tools", target: { screenId: "bot-library" } };
-  return { label: "Bots", target: { screenId: "bots" } };
+  if (screen === "bot-library-item") return { label: t("app.screens.library"), target: { screenId: "bot-library" } };
+  return { label: t("app.screens.bots"), target: { screenId: "bots" } };
 }
 
 export function libraryScreen(target: LibraryTarget | null, title?: string): PluginOpenScreenInput {
   if (!target) return { screenId: "bot-library" };
   return {
     screenId: "bot-library-item",
-    params: { kind: target.kind, ...("id" in target ? { itemId: target.id } : {}), title: title || (target.kind === "apps" ? "Connected apps" : "id" in target ? target.id : "Skills & Tools") },
+    params: { kind: target.kind, ...("id" in target ? { itemId: target.id } : {}), title: title || (target.kind === "apps" ? t("app.screens.connectedApps") : "id" in target ? target.id : t("app.screens.library")) },
   };
 }
 

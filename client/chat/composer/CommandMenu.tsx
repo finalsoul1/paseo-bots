@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import { nativeTokens } from "../../native";
 import { ui } from "../../typography";
 import type { SlashCommand } from "./logic";
+import { useT } from "../../i18n";
 
 type Colors = PluginTheme["colors"];
 
@@ -30,7 +31,8 @@ export function CommandMenu({
   onSelect(command: SlashCommand): void;
 }) {
   const tokens = nativeTokens(colors);
-  const empty = loading ? "Loading..." : error ?? "No results found.";
+  const t = useT();
+  const empty = loading ? t("chat.commands.loading") : error ?? t("chat.commands.empty");
   return (
     <View
       accessibilityRole="menu"

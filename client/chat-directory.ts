@@ -2,6 +2,7 @@ import { BOT_LABEL } from "../shared/bot";
 import type { PaseoAgent, PaseoApi } from "./paseo";
 import { observeChatActivity } from "./chat-activity";
 import { orderChats } from "../shared/sidebar";
+import { t } from "./i18n";
 
 export type BotChat = PaseoAgent & { activityAt: string };
 
@@ -23,7 +24,7 @@ export async function listBotChats(api: PaseoApi, botId: string, signal?: AbortS
       if (!previous || (Date.parse(agent.updatedAt) || 0) >= (Date.parse(previous.updatedAt) || 0)) agents.set(agent.id, agent);
     }
     cursor = result.pageInfo?.hasMore ? result.pageInfo.nextCursor : null;
-    if (result.pageInfo?.hasMore && (!cursor || cursors.has(cursor))) throw new Error("Paseo could not load the next page of chats. Retry the chat list.");
+    if (result.pageInfo?.hasMore && (!cursor || cursors.has(cursor))) throw new Error(t("chat.directory.nextPageFailed"));
     if (cursor) cursors.add(cursor);
   } while (cursor);
   return orderChats([...agents.values()].filter((agent) => !agent.archivedAt)

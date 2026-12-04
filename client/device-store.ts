@@ -1,4 +1,5 @@
 import type { DeviceStorageValues } from "../shared/device-storage";
+import { t } from "./i18n";
 
 type Item = DeviceStorageValues["items"][string];
 export type DeviceSettingsSnapshot = ({ status: "ready"; revision: string; values: DeviceStorageValues } | { status: "loading" | "error" | "invalid" }) & {
@@ -63,7 +64,7 @@ export class DeviceStore implements DraftStorage {
     if (this.revision === null) {
       await new Promise<void>((resolve, reject) => {
         let remove = () => {};
-        const timeout = setTimeout(() => { remove(); reject(new Error("Draft storage is still loading. Your current edits remain in this session.")); }, 5000);
+        const timeout = setTimeout(() => { remove(); reject(new Error(t("app.drafts.loading"))); }, 5000);
         const check = () => {
           if (this.revision === null) return;
           clearTimeout(timeout); remove(); resolve();
@@ -81,7 +82,7 @@ export class DeviceStore implements DraftStorage {
   }
 
   writeItem(key: string, value: string): Promise<void> {
-    if (key.length > 500 || value.length > 2_100_000) return Promise.reject(new Error("This draft is too large to save on the device."));
+    if (key.length > 500 || value.length > 2_100_000) return Promise.reject(new Error(t("app.drafts.tooLarge")));
     const item = { value, updatedAt: Date.now() };
     this.values[key] = item;
     this.dirty.set(key, item);
@@ -104,7 +105,7 @@ export class DeviceStore implements DraftStorage {
           // Four bytes per UTF-16 code unit is a conservative bound on encoded JSON.
           const size = JSON.stringify([key, item]).length * 4;
           if (Object.keys(bounded).length >= 100 || bytes + size > 12_000_000) {
-            if (changes.has(key)) throw new Error("Your unfinished drafts exceed device storage limits. Shorten a draft or remove large attachments before saving.");
+            if (changes.has(key)) throw new Error(t("app.drafts.overLimit"));
             continue;
           }
           bytes += size;
@@ -120,7 +121,7 @@ export class DeviceStore implements DraftStorage {
         // The public hook publishes the freshly loaded revision on the next render.
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
-      if (this.dirty.size && this.state?.status === "ready") throw new Error("Couldn't save drafts on this device. Your edits remain in this session; edit again to retry.");
+      if (this.dirty.size && this.state?.status === "ready") throw new Error(t("app.drafts.saveFailed"));
     };
     // Install the in-flight promise before save can synchronously publish a revision.
     this.flushing = Promise.resolve().then(run).catch((error: unknown) => {

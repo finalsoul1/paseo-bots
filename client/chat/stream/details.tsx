@@ -6,6 +6,7 @@ import { buildLineDiff, parseUnifiedDiff, hasMeaningfulToolCallDetail, type Diff
 import { MONO_FONT, MONO_PROPS, nativeTokens } from "../../native";
 import { code, ui } from "../../typography";
 import { isWeb } from "./ui";
+import { t } from "../../i18n";
 
 type Colors = PluginTheme["colors"];
 
@@ -58,7 +59,7 @@ export const ToolCallDetailsContent = memo(function ToolCallDetailsContent({ col
   if (errorText) sections.push(<ErrorSection key="error" colors={colors} text={errorText} styles={styles} />);
   if (sections.length === 0) {
     if (showLoadingSkeleton) return <LoadingSkeleton colors={colors} />;
-    return <Text style={{ color: colors.foregroundMuted, fontSize: ui(14), fontStyle: "italic" }}>No additional details available</Text>;
+    return <Text style={{ color: colors.foregroundMuted, fontSize: ui(14), fontStyle: "italic" }}>{t("chat.details.none")}</Text>;
   }
   return <View style={{ gap: fullBleed ? 8 : 16, padding: 0, ...(fill ? { flex: 1, minHeight: 0 } : {}) }}>{sections}</View>;
 });
@@ -202,7 +203,7 @@ function buildSections(colors: Colors, _toolName: string | undefined, detail: To
       return [
         <CodeSurface key="worktree" colors={colors} styles={styles}>
           <Text selectable {...MONO_PROPS} style={mono}>
-            {log || `Preparing worktree ${detail.branchName} at ${detail.worktreePath}`}
+            {log || t("chat.details.preparingWorktree", { branch: detail.branchName, path: detail.worktreePath })}
           </Text>
         </CodeSurface>,
       ];
@@ -249,8 +250,8 @@ function buildSections(colors: Colors, _toolName: string | undefined, detail: To
       if (typeof detail.input === "string" && detail.output === null) return [<PlainTextSection key="plain" colors={colors} text={detail.input} styles={styles} />];
       const out: ReactNode[] = [];
       for (const [title, value] of [
-        ["Input", detail.input],
-        ["Output", detail.output],
+        [t("chat.details.input"), detail.input],
+        [t("chat.details.output"), detail.output],
       ] as const) {
         if (!hasMeaningfulToolCallDetail({ type: "unknown", input: value ?? null, output: null })) continue;
         const text = stringify(value);
@@ -288,7 +289,7 @@ function SubAgentSection({ colors, detail, styles }: { colors: Colors; detail: E
     }
     return { actions, log: rest.join("\n").replace(/^\n+/, "") };
   }, [detail.log]);
-  const header = detail.subAgentType && detail.description ? `${detail.subAgentType}: ${detail.description}` : (detail.subAgentType ?? detail.description ?? "Sub-agent activity");
+  const header = detail.subAgentType && detail.description ? `${detail.subAgentType}: ${detail.description}` : (detail.subAgentType ?? detail.description ?? t("chat.details.subAgent"));
   const toolName = (name: string) =>
     name
       .replace(/[._-]+/g, " ")
@@ -331,7 +332,7 @@ function SubAgentSection({ colors, detail, styles }: { colors: Colors; detail: E
 function ErrorSection({ colors, text, styles }: { colors: Colors; text: string; styles: Styles }) {
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: colors.statusDanger, fontSize: ui(12), fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 }}>Error</Text>
+      <Text style={{ color: colors.statusDanger, fontSize: ui(12), fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 }}>{t("chat.details.error")}</Text>
       <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator style={{ borderWidth: 1, borderColor: colors.statusDanger, borderRadius: 4, backgroundColor: colors.surface2 }} contentContainerStyle={{ padding: PAD }}>
         <Text selectable {...MONO_PROPS} style={[styles.mono, { color: colors.statusDanger }]}>
           {text}

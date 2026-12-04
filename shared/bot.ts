@@ -529,15 +529,33 @@ export function composeSystemPrompt(bot: Bot, context: PromptContext): string {
  * wontLines). `local` is whether it runs on this host, where the plugin's tools
  * and connected apps reach it.
  */
-export function botLimits(bot: Bot, facts: { local: boolean; appsConfigured: boolean }): string[] {
+export interface BotLimitText {
+  asksBeforeTools: string;
+  noContact: string;
+  asksBeforeContact: string;
+  noApps: string;
+  noSchedule: string;
+  confirmsChanges: string;
+}
+
+const ENGLISH_BOT_LIMITS: BotLimitText = {
+  asksBeforeTools: "Asks before running commands and tools it isn't allowed to use.",
+  noContact: "Can't contact other bots.",
+  asksBeforeContact: "Asks before contacting other bots.",
+  noApps: "Has no connected apps.",
+  noSchedule: "Won't act on a schedule.",
+  confirmsChanges: "Keeps skills and routines only after you confirm them.",
+};
+
+export function botLimits(bot: Bot, facts: { local: boolean; appsConfigured: boolean }, text: BotLimitText = ENGLISH_BOT_LIMITS): string[] {
   const lines: string[] = [];
   // Modes that skip approvals: Claude's bypassPermissions, Codex's full-access and the like.
-  if (!/bypass|full|yolo|dangerous/i.test(bot.modeId ?? "")) lines.push("Asks before running commands and tools it isn't allowed to use.");
-  if (!facts.local || bot.contactBots === "off") lines.push("Can't contact other bots.");
-  else if (bot.contactBots === "ask") lines.push("Asks before contacting other bots.");
-  if (!facts.local || !facts.appsConfigured || bot.apps.length === 0) lines.push("Has no connected apps.");
-  if (!bot.routines.some((routine) => routine.enabled)) lines.push("Won't act on a schedule.");
-  if (facts.local) lines.push("Keeps skills and routines only after you confirm them.");
+  if (!/bypass|full|yolo|dangerous/i.test(bot.modeId ?? "")) lines.push(text.asksBeforeTools);
+  if (!facts.local || bot.contactBots === "off") lines.push(text.noContact);
+  else if (bot.contactBots === "ask") lines.push(text.asksBeforeContact);
+  if (!facts.local || !facts.appsConfigured || bot.apps.length === 0) lines.push(text.noApps);
+  if (!bot.routines.some((routine) => routine.enabled)) lines.push(text.noSchedule);
+  if (facts.local) lines.push(text.confirmsChanges);
   return lines;
 }
 
@@ -629,12 +647,26 @@ export function defaultModelId(models: readonly { id: string; isDefault?: boolea
 }
 
 /** Problems that block saving. `isLocalHost` is whether the bot runs on the storing host. */
-export function botProblems(bot: Bot, isLocalHost: boolean): string[] {
+export interface BotProblemText {
+  noName: string;
+  noProvider: string;
+  noFolder: string;
+  soulTooLarge(kilobytes: number): string;
+}
+
+const ENGLISH_BOT_PROBLEMS: BotProblemText = {
+  noName: "Give the bot a name.",
+  noProvider: "Pick an agent provider.",
+  noFolder: "Pick a working folder on the selected host.",
+  soulTooLarge: (kilobytes) => `Standing instructions are over ${kilobytes} KB.`,
+};
+
+export function botProblems(bot: Bot, isLocalHost: boolean, text: BotProblemText = ENGLISH_BOT_PROBLEMS): string[] {
   const problems: string[] = [];
-  if (!bot.name.trim()) problems.push("Give the bot a name.");
-  if (!bot.provider) problems.push("Pick an agent provider.");
-  if (!isLocalHost && !bot.cwd) problems.push("Pick a working folder on the selected host.");
-  if (utf8Bytes(bot.soul) > SOUL_MAX_BYTES) problems.push(`Standing instructions are over ${SOUL_MAX_BYTES / 1000} KB.`);
+  if (!bot.name.trim()) problems.push(text.noName);
+  if (!bot.provider) problems.push(text.noProvider);
+  if (!isLocalHost && !bot.cwd) problems.push(text.noFolder);
+  if (utf8Bytes(bot.soul) > SOUL_MAX_BYTES) problems.push(text.soulTooLarge(SOUL_MAX_BYTES / 1000));
   return problems;
 }
 

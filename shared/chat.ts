@@ -7,8 +7,8 @@ export const ROUTINE_LABEL = "paseo-bots.routine";
 const MAX_TITLE_CHARS = 200;
 
 /** Older chats were titled "[Bot Name] …"; places grouped by bot show them without the prefix. */
-export function displayTitle(title: string | null | undefined): string {
-  return (title ?? "").replace(/^\[[^\]]*\]\s*/, "") || "New chat";
+export function displayTitle(title: string | null | undefined, untitled = "New chat"): string {
+  return (title ?? "").replace(/^\[[^\]]*\]\s*/, "") || untitled;
 }
 
 /** Where a bot's chats live. */

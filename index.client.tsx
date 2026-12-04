@@ -18,6 +18,8 @@ import { PaseoBotsSidebar } from "./client/PaseoSidebar";
 import { BackBar } from "./client/library/parts";
 import { useTypeScale } from "./client/typography";
 import { installTooltips } from "./client/ui/Tooltip";
+import { setI18n, t, useT } from "./client/i18n";
+import { labels } from "./client/i18n/labels";
 import { appSignIns } from "./shared/apps";
 import { BOT_LABEL } from "./shared/bot";
 import { proposalIdOf } from "./shared/proposals";
@@ -29,43 +31,50 @@ const BOTS_SCREEN = "bots";
 
 function BotsPage({ props, title, onBack, children }: { props: PluginScreenProps; title: string; onBack(): void; children: ReactNode }) {
   useTypeScale();
-  return <View style={{ flex: 1, backgroundColor: props.theme.colors.surface0 }}><BackBar colors={props.theme.colors} title={title} backLabel="Back to Bots" onBack={onBack} />{children}</View>;
+  const t = useT();
+  return <View style={{ flex: 1, backgroundColor: props.theme.colors.surface0 }}><BackBar colors={props.theme.colors} title={title} backLabel={t("app.screens.backToBots")} onBack={onBack} />{children}</View>;
+}
+
+function RoutinesPage({ props, onBack, children }: { props: PluginScreenProps; onBack(): void; children: ReactNode }) {
+  const t = useT();
+  return <BotsPage props={props} title={t("app.routines.title")} onBack={onBack}>{children}</BotsPage>;
 }
 
 function registerBotScreen(client: PluginClientContext, definition: typeof BOT_SCREENS[number]) {
-  const { id, title } = definition;
+  const { id, titleKey } = definition;
   function BotScreenPage(props: PluginScreenProps) {
     const screen = resolveBotScreen(id, props.params);
     return <BotsSurface key={`${props.host.id}:${screen}`} {...props} screen={screen} openScreen={(input) => client.openScreen(input)} />;
   }
   client.addScreen({
     id,
-    title: (params) => resolveBotScreen(id, params) === "bots" ? "Bots" : params.title || title,
+    title: (params) => resolveBotScreen(id, params) === "bots" ? labels.message("app.screens.bots") : params.title || labels.message(titleKey),
     Component: BotScreenPage,
   });
 }
 
 export default function contribute(client: PluginClientContext) {
+  setI18n(client.i18n);
   // Hands the daemon side its Paseo API so bot routines can run.
   void client.rpc(helloRpc, {}).catch(() => {});
   const removeTooltips = installTooltips();
   for (const screen of BOT_SCREENS) {
     registerBotScreen(client, screen);
   }
-  client.addSidebarHeaderItem({ id: "bots", title: "Bots", Component: PaseoBotsSidebar });
+  client.addSidebarHeaderItem({ id: "bots", title: labels.message("app.screens.bots"), Component: PaseoBotsSidebar });
   const backToBots = () => client.openScreen({ screenId: BOTS_SCREEN });
   // Existing open tabs/bookmarks from the removed settings page return to Bots.
   function PreviousSettingsRoute() {
     useEffect(() => { void backToBots(); }, []);
     return null;
   }
-  client.addScreen({ id: "bot-preferences", title: "Bots", Component: PreviousSettingsRoute });
-  client.addScreen({ id: "bot-routines", title: "Bots", Component: (props) => <BotsPage props={props} title="Routines" onBack={backToBots}><RoutinesScreen {...props} openScreen={(input) => client.openScreen(input)} /></BotsPage> });
+  client.addScreen({ id: "bot-preferences", title: labels.message("app.screens.bots"), Component: PreviousSettingsRoute });
+  client.addScreen({ id: "bot-routines", title: labels.message("app.screens.bots"), Component: (props) => <RoutinesPage props={props} onBack={backToBots}><RoutinesScreen {...props} openScreen={(input) => client.openScreen(input)} /></RoutinesPage> });
   client.addCommandCenterItem({
     id: "open-bots",
-    title: "Open Bots",
+    title: labels.message("app.commands.openBots"),
     icon: "Bot",
-    keywords: ["bot", "assistant", "persona"],
+    keywords: ["bot", "assistant", "persona", "봇", "어시스턴트"],
     context: "global",
     onSelect({ openScreen }) {
       openScreen({ screenId: BOTS_SCREEN });
@@ -73,9 +82,9 @@ export default function contribute(client: PluginClientContext) {
   });
   client.addCommandCenterItem({
     id: "new-bot",
-    title: "New bot",
+    title: labels.message("app.dialogs.newBot"),
     icon: "Plus",
-    keywords: ["bot", "create", "assistant"],
+    keywords: ["bot", "create", "assistant", "봇", "새 봇", "만들기"],
     context: "global",
     onSelect({ openScreen }) {
       requestIntent({ kind: "new-bot" });
@@ -85,9 +94,11 @@ export default function contribute(client: PluginClientContext) {
   // Bot chats opened in Paseo's own agent view get the same /learn and skill cards.
   client.addSlashCommand({
     ...LEARN_COMMAND,
+    description: labels.message("app.commands.learnDescription"),
+    argumentHint: labels.message("app.commands.learnArgumentHint"),
     context: "agent",
     async onSubmit({ agent, args, paseo }) {
-      if (!agent.labels[BOT_LABEL]) throw new Error("/learn works in bot chats.");
+      if (!agent.labels[BOT_LABEL]) throw new Error(t("app.commands.learnOnlyInBots"));
       await paseo.agents.ref(agent.id).send(learnPrompt(args));
     },
   });
@@ -140,5 +151,8 @@ export default function contribute(client: PluginClientContext) {
     schema: HandoffCardSchema,
     Component: ({ item, theme, layout }) => <HandoffCard colors={theme.colors} compact={layout.compact} card={item.data} onOpenChat={(botId, chatId) => client.openScreen({ screenId: "bot-chat", params: { botId, chatId } })} />,
   });
-  return removeTooltips;
+  return () => {
+    removeTooltips();
+    setI18n(null);
+  };
 }

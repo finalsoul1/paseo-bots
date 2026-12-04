@@ -1,6 +1,7 @@
 // Pure composer logic, mirroring Paseo's composer (packages/app/src/composer). No React
 // Native imports here so it can be unit tested.
 import type { ComposerAttachment } from "../../../shared/attachments";
+import { t } from "../../i18n";
 
 // ---------------------------------------------------------------- send behaviour
 
@@ -52,12 +53,12 @@ export function resolvePrimaryAction(input: { hasContent: boolean; running: bool
   return "none";
 }
 
-/** input/labels.ts resolveSubmitAccessibilityLabel with Paseo's English strings. */
+/** input/labels.ts resolveSubmitAccessibilityLabel. */
 export function submitAccessibilityLabel(input: { canPressLoading: boolean; behavior: SendBehavior; running: boolean }): string {
-  if (input.canPressLoading) return "Interrupt agent";
-  if (input.behavior === "queue" && input.running) return "Queue message";
-  if (input.running) return input.behavior === "steer" ? "Send and steer" : "Send and interrupt";
-  return "Send message";
+  if (input.canPressLoading) return t("chat.composer.interrupt");
+  if (input.behavior === "queue" && input.running) return t("chat.composer.queue");
+  if (input.running) return input.behavior === "steer" ? t("chat.composer.sendSteer") : t("chat.composer.sendInterrupt");
+  return t("chat.composer.send");
 }
 
 // ---------------------------------------------------------------- keys

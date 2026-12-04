@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ActivityIndicator, Platform, Pressable, Text, View, type LayoutRectangle } from "react-native";
 import { nativeTokens, useHover } from "../native";
 import { ui } from "../typography";
+import { t } from "../i18n";
 
 // Paseo's DropdownMenu (components/ui/menu): an anchored popover on desktop and a
 // bottom sheet on compact. Plugins get no menu component inside a surface, so this
@@ -135,7 +136,7 @@ function Popover({ colors, spec, origin, onClose }: { colors: Colors; spec: Menu
   const top = height && below + height > origin.height - 8 ? Math.max(8, anchor.y - height - 4) : below;
   return (
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000 }}>
-      <Pressable accessibilityLabel="Close menu" onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+      <Pressable accessibilityLabel={t("app.common.closeMenu")} onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
       <View
         accessibilityRole="menu"
         onLayout={(event) => setHeight(event.nativeEvent.layout.height)}

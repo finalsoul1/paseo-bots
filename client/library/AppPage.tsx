@@ -11,13 +11,14 @@ import { confirmDialog, errorText } from "../native";
 import { Button } from "../panel/controls";
 import { useAppsInvalidate } from "./apps";
 import { BotsCard, PageTitle } from "./parts";
+import { useT, type Key } from "../i18n";
 
 type Colors = PluginTheme["colors"];
 
-const STATUS_TEXT: Record<AppAccount["status"], string> = {
-  connected: "Connected",
-  pending: "Waiting for sign-in",
-  failed: "Sign-in failed or expired. Connect it again from Connected apps.",
+const STATUS_TEXT: Record<AppAccount["status"], Key> = {
+  connected: "library.common.connected",
+  pending: "library.app.statusPending",
+  failed: "library.app.statusFailed",
 };
 
 interface AppPageProps {
@@ -38,13 +39,14 @@ export function AppPage({ colors, app, accounts, bots, showTitle, onToggleBot, o
   const rename = useRpc(appsRenameRpc);
   const invalidate = useAppsInvalidate();
   const toast = useToast();
+  const t = useT();
   const [naming, setNaming] = useState<AppAccount | "new" | null>(null);
 
   const remove = async (account: AppAccount) => {
     const confirmed = await confirmDialog({
-      title: `Disconnect ${app.name}?`,
-      message: "Bots can't use it until it's connected again. Composio revokes the sign-in.",
-      confirmLabel: "Disconnect",
+      title: t("library.app.disconnectTitle", { name: app.name }),
+      message: t("library.app.disconnectMessage"),
+      confirmLabel: t("library.common.disconnect"),
       destructive: true,
     });
     if (!confirmed) return;
@@ -53,34 +55,34 @@ export function AppPage({ colors, app, accounts, bots, showTitle, onToggleBot, o
       await invalidate();
       if (accounts.length === 1) onDisconnected();
     } catch (error) {
-      toast.error(`Couldn't disconnect: ${errorText(error)}`);
+      toast.error(t("library.app.disconnectFailed", { error: errorText(error) }));
     }
   };
 
   return (
     <>
       {showTitle ? <PageTitle colors={colors} title={app.name} /> : null}
-      <SettingsSection title="Accounts" info="The sign-ins Composio keeps for this app on this host. Name them to tell them apart; bots pick an account by its name.">
+      <SettingsSection title={t("library.app.accounts")} info={t("library.app.accountsInfo")}>
         <SettingsCard>
           {accounts.map((account) => (
-            <SettingsRow key={account.id} label={accountLabel(account, app.name)} hint={[account.alias ? account.name : null, STATUS_TEXT[account.status]].filter(Boolean).join(" · ")}>
+            <SettingsRow key={account.id} label={accountLabel(account, app.name)} hint={[account.alias ? account.name : null, t(STATUS_TEXT[account.status])].filter(Boolean).join(" · ")}>
               <View style={{ flexDirection: "row", gap: 4 }}>
-                <Button colors={colors} variant="ghost" size="xs" label="Rename" onPress={() => setNaming(account)} />
-                <Button colors={colors} variant="ghost" size="xs" label="Disconnect" onPress={() => void remove(account)} />
+                <Button colors={colors} variant="ghost" size="xs" label={t("library.app.rename")} onPress={() => setNaming(account)} />
+                <Button colors={colors} variant="ghost" size="xs" label={t("library.common.disconnect")} onPress={() => void remove(account)} />
               </View>
             </SettingsRow>
           ))}
-          <SettingsAction label="Add another account" hint="Sign in with a second account, like a work and a personal one" actionLabel="Connect" onPress={() => setNaming("new")} />
+          <SettingsAction label={t("library.app.addAccount")} hint={t("library.app.addAccountHint")} actionLabel={t("library.common.connect")} onPress={() => setNaming("new")} />
         </SettingsCard>
       </SettingsSection>
-      <BotsCard colors={colors} bots={bots} noun="app" uses={(bot) => bot.apps.includes(app.slug)} onToggle={onToggleBot} />
+      <BotsCard colors={colors} bots={bots} info={t("library.parts.botsInfoApp")} uses={(bot) => bot.apps.includes(app.slug)} onToggle={onToggleBot} />
       {naming ? (
         <RenameDialog
           colors={colors}
-          title={naming === "new" ? `Add another ${app.name} account` : "Name this account"}
+          title={naming === "new" ? t("library.app.addAccountTitle", { name: app.name }) : t("library.app.nameAccount")}
           initialValue={naming === "new" ? "" : (naming.alias ?? "")}
-          placeholder="work"
-          submitLabel={naming === "new" ? "Continue" : "Save"}
+          placeholder={t("library.app.namePlaceholder")}
+          submitLabel={naming === "new" ? t("library.app.continue") : t("library.common.save")}
           onClose={() => setNaming(null)}
           onSubmit={async (alias) => {
             if (naming === "new") await onConnect(alias);

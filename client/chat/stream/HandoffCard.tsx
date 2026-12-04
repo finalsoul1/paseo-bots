@@ -6,10 +6,12 @@ import { View } from "react-native";
 import { botSettings } from "../../../shared/bot";
 import { handoffStatusRpc, type HandoffCard as Card, type HandoffStatus } from "../../../shared/handoff";
 import { errorText } from "../../native";
+import { useT, type Key } from "../../i18n";
 
-const STATUS: Record<HandoffStatus["state"], string> = { running: "Working", permission: "Needs approval", error: "Failed", finished: "Answered", archived: "Archived" };
+const STATUS: Record<HandoffStatus["state"], Key> = { running: "chat.handoff.working", permission: "chat.handoff.needsApproval", error: "chat.handoff.failed", finished: "chat.handoff.answered", archived: "chat.handoff.archived" };
 
 export function HandoffCard({ card, onOpenChat }: { colors: PluginTheme["colors"]; compact: boolean; card: Card; onOpenChat?(botId: string, chatId: string): void }) {
+  const t = useT();
   const get = useRpc(handoffStatusRpc);
   const settings = useSettings(botSettings);
   const bot = settings.status === "ready" ? settings.values.bots.find((entry) => entry.id === card.targetBotId) : null;
@@ -24,16 +26,16 @@ export function HandoffCard({ card, onOpenChat }: { colors: PluginTheme["colors"
   });
   const missing = query.isSuccess && query.data.status === null;
   const state = query.data?.status ?? card.status;
-  const status = STATUS[state.state];
+  const status = t(STATUS[state.state]);
   return (
-    <SettingsSection title={`Asked ${bot?.name ?? card.targetName}`} info={card.request}>
+    <SettingsSection title={t("chat.handoff.asked", { bot: bot?.name ?? card.targetName })} info={card.request}>
       <SettingsCard>
-        <SettingsRow label="Status" hint={missing ? "Unavailable" : query.isError ? "Status unavailable" : state.state === "finished" && !state.reply.trim() ? "Finished" : status} />
-        {state.reply ? <View style={{ padding: 16 }}><Markdown>{state.reply}</Markdown></View> : !missing && !query.isError ? <SettingsRow label="Latest reply" hint={state.state === "permission" ? "Open the conversation to review the permission request." : state.state === "running" ? "Working in its own conversation with its own tools and settings." : state.state === "finished" ? "The conversation finished without a reply." : state.state === "archived" ? "This conversation was archived." : "The bot stopped before returning an answer."} /> : null}
-        {state.error || query.isError ? <SettingsRow label="Conversation error" error={query.isError ? `Couldn't check this conversation: ${errorText(query.error)}` : state.error} /> : null}
-        {missing ? <SettingsRow label="Conversation unavailable" hint="The original conversation is no longer available." /> : null}
-        {onOpenChat && !missing ? <SettingsAction label={state.state === "permission" ? "Review permission request" : "Bot conversation"} actionLabel={state.state === "permission" ? "Review request" : "Open conversation"} onPress={() => onOpenChat(card.targetBotId, card.targetAgentId)} /> : null}
-        {query.isError ? <SettingsAction label="Check conversation status" actionLabel="Check again" onPress={() => void query.refetch()} /> : null}
+        <SettingsRow label={t("chat.handoff.status")} hint={missing ? t("chat.handoff.unavailable") : query.isError ? t("chat.handoff.statusUnavailable") : state.state === "finished" && !state.reply.trim() ? t("chat.handoff.finished") : status} />
+        {state.reply ? <View style={{ padding: 16 }}><Markdown>{state.reply}</Markdown></View> : !missing && !query.isError ? <SettingsRow label={t("chat.handoff.latestReply")} hint={state.state === "permission" ? t("chat.handoff.hintPermission") : state.state === "running" ? t("chat.handoff.hintRunning") : state.state === "finished" ? t("chat.handoff.hintFinished") : state.state === "archived" ? t("chat.handoff.hintArchived") : t("chat.handoff.hintStopped")} /> : null}
+        {state.error || query.isError ? <SettingsRow label={t("chat.handoff.conversationError")} error={query.isError ? t("chat.handoff.checkFailed", { error: errorText(query.error) }) : state.error} /> : null}
+        {missing ? <SettingsRow label={t("chat.handoff.conversationUnavailable")} hint={t("chat.handoff.conversationGone")} /> : null}
+        {onOpenChat && !missing ? <SettingsAction label={state.state === "permission" ? t("chat.handoff.reviewPermission") : t("chat.handoff.botConversation")} actionLabel={state.state === "permission" ? t("chat.handoff.reviewRequest") : t("chat.handoff.openConversation")} onPress={() => onOpenChat(card.targetBotId, card.targetAgentId)} /> : null}
+        {query.isError ? <SettingsAction label={t("chat.handoff.checkStatus")} actionLabel={t("chat.handoff.checkAgain")} onPress={() => void query.refetch()} /> : null}
       </SettingsCard>
     </SettingsSection>
   );

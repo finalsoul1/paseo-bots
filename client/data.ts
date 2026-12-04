@@ -6,6 +6,7 @@ import { BOT_LABEL } from "../shared/bot";
 import { paseoToolsState, type PaseoToolsConfig } from "../shared/paseo-tools";
 import { listBotChats, type BotChat } from "./chat-directory";
 import { observeChatActivity } from "./chat-activity";
+import { t } from "./i18n";
 
 export interface LocalHost {
   id: string;
@@ -28,7 +29,7 @@ function resolveHost(hostId: string | null, local: LocalHost, localApi: PaseoApi
     return { api: localApi, key: local.id, label: local.label, isLocal: true, online: true };
   }
   const summary = hosts.find((host) => host.serverId === hostId);
-  const label = summary?.label ?? "Unknown host";
+  const label = summary?.label ?? t("app.common.unknownHost");
   if (summary?.status !== "online") return { api: null, key: hostId, label, isLocal: false, online: false };
   try {
     return { api: getPaseoClient(hostId), key: hostId, label, isLocal: false, online: true };

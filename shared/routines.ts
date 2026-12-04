@@ -134,23 +134,71 @@ export function decide(routine: Routine, lastRunAt: string | null, now: Date): R
   return now.getTime() - missedAt <= CATCH_UP_MS ? { action: "run", due } : { action: "skip-missed", due };
 }
 
-const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/**
+ * Wording for schedule descriptions. The client passes a translated one; server
+ * output (tool results the agent reads) keeps the English default.
+ */
+export interface ScheduleText {
+  webhook: string;
+  once(at: string): string;
+  everyHoursShort(hours: number): string;
+  everyMinutesShort(minutes: number): string;
+  everyDay: string;
+  weekdays: string;
+  /** Short weekday names, Sunday first. */
+  weekdayNames: readonly string[];
+  /** Plural weekday names for cron ("Mondays"), Sunday first. */
+  everyWeekday: readonly string[];
+  listSeparator: string;
+  daysAt(days: string, time: string): string;
+  everyMinute: string;
+  everyMinutes(minutes: string): string;
+  everyHour: string;
+  everyHourAt(minute: string): string;
+  everyHours(hours: string): string;
+  everyHoursAt(hours: string, minute: string): string;
+  daily: string;
+  weekends: string;
+}
 
-export function describeSchedule(schedule: RoutineSchedule): string {
+const CRON_DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+export const ENGLISH_SCHEDULE_TEXT: ScheduleText = {
+  webhook: "When its webhook is called",
+  once: (at) => `Once at ${at}`,
+  everyHoursShort: (hours) => `Every ${hours}h`,
+  everyMinutesShort: (minutes) => `Every ${minutes} min`,
+  everyDay: "Every day",
+  weekdays: "Weekdays",
+  weekdayNames: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  everyWeekday: CRON_DAY_NAMES.map((day) => `${day}s`),
+  listSeparator: ", ",
+  daysAt: (days, time) => `${days} at ${time}`,
+  everyMinute: "Every minute",
+  everyMinutes: (minutes) => `Every ${minutes} minutes`,
+  everyHour: "Every hour",
+  everyHourAt: (minute) => `Every hour at :${minute}`,
+  everyHours: (hours) => `Every ${hours} hours`,
+  everyHoursAt: (hours, minute) => `Every ${hours} hours at :${minute}`,
+  daily: "Daily",
+  weekends: "Weekends",
+};
+
+export function describeSchedule(schedule: RoutineSchedule, text: ScheduleText = ENGLISH_SCHEDULE_TEXT): string {
   switch (schedule.kind) {
     case "webhook":
-      return "When its webhook is called";
+      return text.webhook;
     case "cron":
-      return describeCron(schedule.expression) ?? schedule.expression.trim();
+      return describeCron(schedule.expression, text) ?? schedule.expression.trim();
     case "once":
-      return `Once at ${new Date(schedule.at).toLocaleString()}`;
+      return text.once(new Date(schedule.at).toLocaleString());
     case "interval":
-      return schedule.minutes % 60 === 0 ? `Every ${schedule.minutes / 60}h` : `Every ${schedule.minutes} min`;
+      return schedule.minutes % 60 === 0 ? text.everyHoursShort(schedule.minutes / 60) : text.everyMinutesShort(schedule.minutes);
     case "daily": {
       const days = [...schedule.weekdays].sort();
       const which =
-        days.length === 7 ? "Every day" : days.join(",") === "1,2,3,4,5" ? "Weekdays" : days.map((day) => WEEKDAY_NAMES[day]).join(", ");
-      return `${which} at ${schedule.time}`;
+        days.length === 7 ? text.everyDay : days.join(",") === "1,2,3,4,5" ? text.weekdays : days.map((day) => text.weekdayNames[day]).join(text.listSeparator);
+      return text.daysAt(which, schedule.time);
     }
   }
 }
@@ -291,8 +339,6 @@ function previousCronTime(cron: ParsedCron, atOrBefore: Date, notBefore: Date, t
   return cronTime(cron, atOrBefore, true, notBefore, timeZone);
 }
 
-const CRON_DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
 }
@@ -302,30 +348,30 @@ function pad2(value: number): string {
  * minus the time zone: routines always run in the host's local time. Null for
  * valid expressions it can't phrase (callers show the expression).
  */
-export function describeCron(expression: string): string | null {
+export function describeCron(expression: string, text: ScheduleText = ENGLISH_SCHEDULE_TEXT): string | null {
   const trimmed = expression.trim();
   if (validateCron(trimmed) !== null) return null;
   const [minute = "", hour = "", dayOfMonth = "", month = "", dayOfWeek = ""] = trimmed.split(/\s+/);
   const dateWildcard = dayOfMonth === "*" && month === "*";
-  if (minute === "*" && hour === "*" && dateWildcard && dayOfWeek === "*") return "Every minute";
+  if (minute === "*" && hour === "*" && dateWildcard && dayOfWeek === "*") return text.everyMinute;
   const everyMinutes = /^\*\/(\d+)$/.exec(minute);
-  if (everyMinutes && hour === "*" && dateWildcard && dayOfWeek === "*") return `Every ${everyMinutes[1]} minutes`;
+  if (everyMinutes && hour === "*" && dateWildcard && dayOfWeek === "*") return text.everyMinutes(everyMinutes[1]!);
   if (!/^\d+$/.test(minute) || !dateWildcard) return null;
   const minuteNumber = Number.parseInt(minute, 10);
   if (hour === "*") {
     if (dayOfWeek !== "*") return null;
-    return minuteNumber === 0 ? "Every hour" : `Every hour at :${pad2(minuteNumber)}`;
+    return minuteNumber === 0 ? text.everyHour : text.everyHourAt(pad2(minuteNumber));
   }
   const everyHours = /^\*\/(\d+)$/.exec(hour);
-  if (everyHours && dayOfWeek === "*") return minuteNumber === 0 ? `Every ${everyHours[1]} hours` : `Every ${everyHours[1]} hours at :${pad2(minuteNumber)}`;
+  if (everyHours && dayOfWeek === "*") return minuteNumber === 0 ? text.everyHours(everyHours[1]!) : text.everyHoursAt(everyHours[1]!, pad2(minuteNumber));
   if (!/^\d+$/.test(hour)) return null;
   const time = `${pad2(Number.parseInt(hour, 10))}:${pad2(minuteNumber)}`;
   let days: string | null = null;
-  if (dayOfWeek === "*") days = "Daily";
-  else if (dayOfWeek === "1-5") days = "Weekdays";
-  else if (dayOfWeek === "0,6" || dayOfWeek === "6,0") days = "Weekends";
-  else if (/^\d$/.test(dayOfWeek)) days = CRON_DAY_NAMES[Number.parseInt(dayOfWeek, 10)] ? `${CRON_DAY_NAMES[Number.parseInt(dayOfWeek, 10)]}s` : null;
-  return days ? `${days} at ${time}` : null;
+  if (dayOfWeek === "*") days = text.daily;
+  else if (dayOfWeek === "1-5") days = text.weekdays;
+  else if (dayOfWeek === "0,6" || dayOfWeek === "6,0") days = text.weekends;
+  else if (/^\d$/.test(dayOfWeek)) days = text.everyWeekday[Number.parseInt(dayOfWeek, 10)] ?? null;
+  return days ? text.daysAt(days, time) : null;
 }
 
 /**

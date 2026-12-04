@@ -3,6 +3,7 @@ import { copyText, SettingsAction, SettingsCard, SettingsInput, SettingsRow, Set
 import { useEffect, useRef, useState } from "react";
 import { mcpOAuthCancelRpc, mcpOAuthDisconnectRpc, mcpOAuthFinishRpc, mcpOAuthStartRpc, mcpOAuthStatusRpc, type McpOAuthStatus } from "../../shared/mcp-oauth";
 import { errorText } from "../native";
+import { useT } from "../i18n";
 
 interface McpOAuthProps {
   serverId: string;
@@ -13,6 +14,7 @@ interface McpOAuthProps {
 
 /** Credentials and authorization codes stay in this mounted form, never in bot settings. */
 export function McpOAuth({ serverId, onConnected, onDisconnected }: McpOAuthProps) {
+  const t = useT();
   const getStatus = useRpc(mcpOAuthStatusRpc);
   const start = useRpc(mcpOAuthStartRpc);
   const finish = useRpc(mcpOAuthFinishRpc);
@@ -126,30 +128,30 @@ export function McpOAuth({ serverId, onConnected, onDisconnected }: McpOAuthProp
   const disabled = !!busy || loading;
   const login = status?.login;
 
-  return <SettingsSection title="OAuth" info="Sign in through your browser. Credentials are stored on this Paseo host, separate from bot settings and exports. Reopen existing OAuth chats after reconnecting. If you change a server from header authentication to OAuth, start a new chat.">
+  return <SettingsSection title="OAuth" info={t("library.oauth.info")}>
     <SettingsCard>
-      {loading ? <SettingsRow label="Checking sign-in…" /> : null}
-      {status ? <SettingsRow label="Account" hint={login ? "Waiting for browser approval" : status.connected ? "Connected" : "Not connected"} /> : null}
-      {error || statusError || status?.error ? <SettingsRow label="Sign-in problem" error={error ?? statusError ?? status?.error} /> : null}
-      {!status && !loading ? <SettingsAction label="Check sign-in status" actionLabel="Retry" disabled={!!busy} onPress={() => void refresh()} /> : null}
+      {loading ? <SettingsRow label={t("library.oauth.checking")} /> : null}
+      {status ? <SettingsRow label={t("library.oauth.account")} hint={login ? t("library.oauth.waitingBrowser") : status.connected ? t("library.common.connected") : t("library.oauth.notConnected")} /> : null}
+      {error || statusError || status?.error ? <SettingsRow label={t("library.oauth.problem")} error={error ?? statusError ?? status?.error} /> : null}
+      {!status && !loading ? <SettingsAction label={t("library.oauth.checkStatus")} actionLabel={t("library.oauth.retry")} disabled={!!busy} onPress={() => void refresh()} /> : null}
       {login ? <>
-        <SettingsRow label="Complete sign-in in your browser" hint={`This sign-in expires at ${new Date(login.expiresAt).toLocaleTimeString()}.`} />
-        <SettingsAction label="Continue sign-in" actionLabel="Open browser" disabled={disabled} onPress={() => { setError(null); void openExternalUrl(login.url).catch((caught) => setError(errorText(caught))); }} />
-        <SettingsAction label="Cancel sign-in" actionLabel={busy === "cancel" ? "Canceling…" : "Cancel"} disabled={disabled} onPress={() => void perform("cancel", () => cancel({ serverId }), () => { setCallbackUrl(""); setFormRevision((value) => value + 1); })} />
-        <SettingsAction label="Signing in from another device?" hint="Use this if the browser cannot reach the callback on your Paseo host." actionLabel={manual ? "Hide" : "Show"} disabled={disabled} onPress={() => setManual((value) => !value)} />
+        <SettingsRow label={t("library.oauth.completeInBrowser")} hint={t("library.oauth.expires", { time: new Date(login.expiresAt).toLocaleTimeString() })} />
+        <SettingsAction label={t("library.common.continueSignIn")} actionLabel={t("library.common.openBrowser")} disabled={disabled} onPress={() => { setError(null); void openExternalUrl(login.url).catch((caught) => setError(errorText(caught))); }} />
+        <SettingsAction label={t("library.common.cancelSignIn")} actionLabel={busy === "cancel" ? t("library.oauth.canceling") : t("library.common.cancel")} disabled={disabled} onPress={() => void perform("cancel", () => cancel({ serverId }), () => { setCallbackUrl(""); setFormRevision((value) => value + 1); })} />
+        <SettingsAction label={t("library.oauth.otherDevice")} hint={t("library.oauth.otherDeviceHint")} actionLabel={manual ? t("library.oauth.hide") : t("library.oauth.show")} disabled={disabled} onPress={() => setManual((value) => !value)} />
         {manual ? <>
-          <SettingsRow label="Copy the full callback URL" hint="After approving access, your browser may show an unreachable local page. Copy its entire address, including every query parameter, and paste it below. A code by itself cannot complete sign-in." />
-          <SettingsInput key={`callback-${formRevision}`} label="Callback URL" initialValue={callbackUrl} placeholder="http://127.0.0.1:…/callback?code=…&state=…" disabled={disabled} onChangeText={setCallbackUrl} />
-          <SettingsAction label="Finish sign-in" actionLabel={busy === "finish" ? "Finishing…" : "Finish"} disabled={disabled || !callbackUrl.trim()} onPress={() => void perform("finish", () => finish({ serverId, callbackUrl: callbackUrl.trim() }), () => { setCallbackUrl(""); setFormRevision((value) => value + 1); })} />
+          <SettingsRow label={t("library.oauth.copyCallback")} hint={t("library.oauth.copyCallbackHint")} />
+          <SettingsInput key={`callback-${formRevision}`} label={t("library.oauth.callbackUrl")} initialValue={callbackUrl} placeholder="http://127.0.0.1:…/callback?code=…&state=…" disabled={disabled} onChangeText={setCallbackUrl} />
+          <SettingsAction label={t("library.oauth.finishSignIn")} actionLabel={busy === "finish" ? t("library.oauth.finishing") : t("library.oauth.finish")} disabled={disabled || !callbackUrl.trim()} onPress={() => void perform("finish", () => finish({ serverId, callbackUrl: callbackUrl.trim() }), () => { setCallbackUrl(""); setFormRevision((value) => value + 1); })} />
         </> : null}
       </> : <>
-        <SettingsAction label={status?.connected ? "Reconnect account" : "Connect account"} actionLabel={busy === "start" ? "Opening…" : status?.connected ? "Reconnect" : "Connect"} disabled={disabled || !status} onPress={begin} />
-        {status?.connected || status?.clientId ? <SettingsAction label="Disconnect account" hint="Removes this server's saved credentials from the host." actionLabel={busy === "disconnect" ? "Disconnecting…" : "Disconnect"} disabled={disabled} onPress={() => void perform("disconnect", () => disconnect({ serverId }), () => { callbacks.current.onDisconnected(); setClientId(undefined); setClientSecret(""); setFormRevision((value) => value + 1); })} /> : null}
-        <SettingsAction label="Client registration" hint="Most servers register automatically. Configure a client only if the server requires one." actionLabel={advanced ? "Hide" : "Configure"} disabled={disabled || !status} onPress={() => setAdvanced((value) => !value)} />
+        <SettingsAction label={status?.connected ? t("library.oauth.reconnectAccount") : t("library.oauth.connectAccount")} actionLabel={busy === "start" ? t("library.oauth.opening") : status?.connected ? t("library.oauth.reconnect") : t("library.common.connect")} disabled={disabled || !status} onPress={begin} />
+        {status?.connected || status?.clientId ? <SettingsAction label={t("library.oauth.disconnectAccount")} hint={t("library.oauth.disconnectHint")} actionLabel={busy === "disconnect" ? t("library.oauth.disconnecting") : t("library.common.disconnect")} disabled={disabled} onPress={() => void perform("disconnect", () => disconnect({ serverId }), () => { callbacks.current.onDisconnected(); setClientId(undefined); setClientSecret(""); setFormRevision((value) => value + 1); })} /> : null}
+        <SettingsAction label={t("library.oauth.clientRegistration")} hint={t("library.oauth.clientRegistrationHint")} actionLabel={advanced ? t("library.oauth.hide") : t("library.oauth.configure")} disabled={disabled || !status} onPress={() => setAdvanced((value) => !value)} />
         {advanced ? <>
-          <SettingsInput key={`client-${status?.clientId ?? ""}`} label="Client ID" initialValue={clientId ?? status?.clientId ?? ""} placeholder="Automatic registration" hint="Leave empty for discovery and automatic registration. An HTTPS URL can identify client metadata." disabled={disabled} onChangeText={setClientId} />
-          <SettingsInput key={`secret-${formRevision}`} label="Client secret" initialValue="" secureTextEntry placeholder={status?.hasClientSecret ? "Saved on host" : "Optional"} hint={status?.hasClientSecret ? "Leave blank to keep the saved secret for the same client ID." : "Only needed for a confidential client. Sent directly to the host when connecting."} disabled={disabled} onChangeText={setClientSecret} />
-          <SettingsAction label="Redirect URI" hint={status?.redirectUrl || "Loading…"} actionLabel="Copy" disabled={disabled || !status?.redirectUrl} onPress={() => void copyText(status!.redirectUrl).catch((caught) => setError(errorText(caught)))} />
+          <SettingsInput key={`client-${status?.clientId ?? ""}`} label={t("library.oauth.clientId")} initialValue={clientId ?? status?.clientId ?? ""} placeholder={t("library.oauth.automaticRegistration")} hint={t("library.oauth.clientIdHint")} disabled={disabled} onChangeText={setClientId} />
+          <SettingsInput key={`secret-${formRevision}`} label={t("library.oauth.clientSecret")} initialValue="" secureTextEntry placeholder={status?.hasClientSecret ? t("library.oauth.savedOnHost") : t("library.oauth.optional")} hint={status?.hasClientSecret ? t("library.oauth.keepSecretHint") : t("library.oauth.secretHint")} disabled={disabled} onChangeText={setClientSecret} />
+          <SettingsAction label={t("library.oauth.redirectUri")} hint={status?.redirectUrl || t("library.oauth.loading")} actionLabel={t("library.oauth.copy")} disabled={disabled || !status?.redirectUrl} onPress={() => void copyText(status!.redirectUrl).catch((caught) => setError(errorText(caught)))} />
         </> : null}
       </>}
     </SettingsCard>

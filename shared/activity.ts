@@ -191,31 +191,64 @@ interface JournalRowLike {
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
+/** Wording for the memory journal; the client passes a translated one. */
+export interface JournalText {
+  you: string;
+  topic(name: string): string;
+  created(who: string, target: string, lines: number): string;
+  deleted(who: string, target: string): string;
+  added(who: string, lines: number, target: string): string;
+  removed(who: string, lines: number, target: string): string;
+  rewrote(who: string, lines: number, target: string): string;
+  undo: string;
+  outside: string;
+  fromChat(title: string): string;
+  inSettings: string;
+  today: string;
+  yesterday: string;
+}
+
+export const ENGLISH_JOURNAL_TEXT: JournalText = {
+  you: "You",
+  topic: (name) => `the ${name} topic`,
+  created: (who, target, lines) => `${who} created ${target}${lines ? ` with ${plural(lines, "line")}` : ""}`,
+  deleted: (who, target) => `${who} deleted ${target}`,
+  added: (who, lines, target) => `${who} added ${plural(lines, "line")} to ${target}`,
+  removed: (who, lines, target) => `${who} removed ${plural(lines, "line")} from ${target}`,
+  rewrote: (who, lines, target) => `${who} rewrote ${plural(lines, "line")} in ${target}`,
+  undo: "undo",
+  outside: "changed outside the app",
+  fromChat: (title) => `from chat "${title}"`,
+  inSettings: "in the bot's settings",
+  today: "Today",
+  yesterday: "Yesterday",
+};
+
 /** "Scout added 2 lines to MEMORY.md", "You deleted the clients topic" (OpenMausBot's journalSummary). */
-export function journalSummary(row: JournalRowLike, botName: string): string {
-  const who = row.actor === "bot" ? botName : "You";
-  const target = row.file === "MEMORY.md" ? "MEMORY.md" : `the ${row.file.replace(/\.md$/, "")} topic`;
-  if (row.kind === "created") return `${who} created ${target}${row.added ? ` with ${plural(row.added, "line")}` : ""}`;
-  if (row.kind === "deleted") return `${who} deleted ${target}`;
-  if (row.added && !row.removed) return `${who} added ${plural(row.added, "line")} to ${target}`;
-  if (row.removed && !row.added) return `${who} removed ${plural(row.removed, "line")} from ${target}`;
-  return `${who} rewrote ${plural(Math.max(row.added, row.removed), "line")} in ${target}`;
+export function journalSummary(row: JournalRowLike, botName: string, text: JournalText = ENGLISH_JOURNAL_TEXT): string {
+  const who = row.actor === "bot" ? botName : text.you;
+  const target = row.file === "MEMORY.md" ? "MEMORY.md" : text.topic(row.file.replace(/\.md$/, ""));
+  if (row.kind === "created") return text.created(who, target, row.added);
+  if (row.kind === "deleted") return text.deleted(who, target);
+  if (row.added && !row.removed) return text.added(who, row.added, target);
+  if (row.removed && !row.added) return text.removed(who, row.removed, target);
+  return text.rewrote(who, Math.max(row.added, row.removed), target);
 }
 
 /** Where a change came from. */
-export function journalSource(row: JournalRowLike): string {
-  if (row.via === "undo") return "undo";
-  if (row.via === "disk") return "changed outside the app";
-  if (row.chat) return `from chat "${row.chat.title}"`;
-  return "in the bot's settings";
+export function journalSource(row: JournalRowLike, text: JournalText = ENGLISH_JOURNAL_TEXT): string {
+  if (row.via === "undo") return text.undo;
+  if (row.via === "disk") return text.outside;
+  if (row.chat) return text.fromChat(row.chat.title);
+  return text.inSettings;
 }
 
 /** "Today", "Yesterday" or "Sat, Sep 26" for a log day (YYYY-MM-DD). */
-export function dayName(day: string, now: Date): string {
+export function dayName(day: string, now: Date, text: Pick<JournalText, "today" | "yesterday"> = ENGLISH_JOURNAL_TEXT): string {
   const [year, month, date] = day.split("-").map(Number);
   const at = new Date(year!, month! - 1, date!);
   const label = dayLabel(at, now);
-  if (label === "today") return "Today";
-  if (label === "yesterday") return "Yesterday";
+  if (label === "today") return text.today;
+  if (label === "yesterday") return text.yesterday;
   return at.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", ...(at.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
 }

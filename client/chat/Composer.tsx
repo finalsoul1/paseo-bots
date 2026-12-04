@@ -54,6 +54,7 @@ import {
 } from "./composer/logic";
 import { useSendBehavior } from "./composer/storage";
 import { tooltip } from "../ui/Tooltip";
+import { useT, type Translate } from "../i18n";
 
 type Colors = PluginTheme["colors"];
 type Permission = PaseoAgent["pendingPermissions"][number];
@@ -62,7 +63,6 @@ const web = Platform.OS === "web";
 /** Paseo's palette: red-600 for the stop button, red-500 for inline send errors. */
 const RED_600 = "#dc2626";
 const RED_500 = "#ef4444";
-const FAILED_TO_SEND = "Failed to send message";
 
 interface ComposerProps {
   colors: Colors;
@@ -83,7 +83,7 @@ export function Composer(props: ComposerProps) {
   return <ChatComposer key={draftKey} draftKey={draftKey} {...props} />;
 }
 
-const PLUGIN_COMMANDS: SlashCommand[] = [{ ...LEARN_COMMAND, kind: "command" }];
+const pluginCommands = (t: Translate): SlashCommand[] => [{ ...LEARN_COMMAND, description: t("app.commands.learnDescription"), argumentHint: t("app.commands.learnArgumentHint"), kind: "command" }];
 
 // Commands are listed per live session; cache them per agent for the session.
 const commandCache = new Map<string, Promise<{ commands: SlashCommand[]; error: string | null }>>();
@@ -94,6 +94,7 @@ const commandCache = new Map<string, Promise<{ commands: SlashCommand[]; error: 
 // meter and send/stop button on the right.
 function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpen, agent, onStart, draftKey }: ComposerProps & { draftKey: string }) {
   const toast = useToast();
+  const t = useT();
   const menu = useMenu();
   const upload = useRpc(uploadRpc);
   const tokens = nativeTokens(colors);
@@ -214,7 +215,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
 
   const addFiles = async (files: FileHandle[]) => {
     if (agentId === null && isDraftCreationPending(drafts, draftKey)) {
-      if (files.length) toast.error("Wait for the new chat to open before adding attachments.");
+      if (files.length) toast.error(t("chat.composer.waitForChat"));
       return;
     }
     const accepted: { file: FileHandle; kind: ComposerAttachment["kind"]; mimeType: string; pendingId: string }[] = [];
@@ -244,7 +245,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
           }
           await mutateDraft(drafts, draftKey, (current) => ({ ...current, attachments: [...current.attachments, attachment] }));
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Failed to upload file");
+          toast.error(error instanceof Error ? error.message : t("chat.composer.uploadFailed"));
         } finally {
           if (mounted.current) setPending((current) => current.filter((entry) => entry.id !== pendingId));
         }
@@ -261,12 +262,12 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
       const stillCurrent = draftCreationGuard(drafts, draftKey);
       const files = await pickFileHandles({ accept });
       if (agentId === null && files.length && !stillCurrent()) {
-        toast.error("The chat changed while choosing files. Add the attachment to the open thread.");
+        toast.error(t("chat.composer.chatChangedFiles"));
         return;
       }
       await addFiles(files);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to upload file");
+      toast.error(error instanceof Error ? error.message : t("chat.composer.uploadFailed"));
     }
   };
 
@@ -278,15 +279,15 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
     // Plugins can't read the clipboard or open pickers on phones, so pasting text stands in there.
     const entries: MenuEntry[] = web
       ? [
-          { label: "Add image", icon: "Image", onSelect: () => void pick("image/*") },
-          { label: "Upload file", icon: "Paperclip", onSelect: () => void pick() },
+          { label: t("chat.composer.addImage"), icon: "Image", onSelect: () => void pick("image/*") },
+          { label: t("chat.composer.uploadFile"), icon: "Paperclip", onSelect: () => void pick() },
         ]
-      : [{ label: "Paste text", icon: "ClipboardPaste", onSelect: () => {
+      : [{ label: t("chat.composer.pasteText"), icon: "ClipboardPaste", onSelect: () => {
           if (agentId === null && isDraftCreationPending(drafts, draftKey)) return;
           pasteGuard.current = draftCreationGuard(drafts, draftKey);
           setPasting(true);
         } }];
-    menu.open({ anchor, align: "start", width: 220, title: "Add attachment", entries });
+    menu.open({ anchor, align: "start", width: 220, title: t("chat.composer.addAttachment"), entries });
   };
 
   // Web: pasting images into the input attaches them.
@@ -296,7 +297,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
   useEffect(() => {
     const own = domNode(outerRef.current);
     return listenForFileDrop(own?.parentElement ?? own, {
-      label: "Drop files here",
+      label: t("chat.composer.dropFiles"),
       background: colors.surface0,
       foreground: colors.foreground,
       isEnabled: () => !loadingRef.current && !!host.api && (agentId !== null || !isDraftCreationPending(drafts, draftKey)),
@@ -327,7 +328,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
     }
   };
 
-  const errorMessage = (error: unknown) => (error instanceof Error && error.message ? error.message : FAILED_TO_SEND);
+  const errorMessage = (error: unknown) => (error instanceof Error && error.message ? error.message : t("chat.composer.sendFailed"));
 
   // composer/submit.ts: clear at once so typing can continue, put everything back on failure.
   const send = async () => {
@@ -472,7 +473,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
     };
   }, [commandsVisible, agentId, host.api]);
   const providerCommands = commandState?.agentId === agentId ? commandState.commands : [];
-  const commandList = commandsVisible ? filterCommands(withPluginCommands(host.isLocal ? PLUGIN_COMMANDS : [], providerCommands), query ?? "") : [];
+  const commandList = commandsVisible ? filterCommands(withPluginCommands(host.isLocal ? pluginCommands(t) : [], providerCommands), query ?? "") : [];
   const selectCommand = (command: SlashCommand) => {
     updateText(applyCommand(command));
     setCommandsDismissed(true);
@@ -508,7 +509,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
 
   const bottomInset = keyboardOpen ? 0 : homeIndicatorInset();
   const usage = contextUsage(agent?.lastUsage);
-  const placeholder = agentId ? (layout.compact ? "Message, /commands" : `Message ${bot.name}, or use /commands and /skills`) : `Message ${bot.name}`;
+  const placeholder = agentId ? (layout.compact ? t("chat.composer.placeholderCompact") : t("chat.composer.placeholderCommands", { bot: bot.name })) : t("chat.composer.placeholder", { bot: bot.name });
   const webInputStyle = web ? ({ lineHeight: content() * 1.4, outlineStyle: "none", outlineWidth: 0 } as object) : null;
 
   return (
@@ -516,7 +517,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
       <View style={{ width: "100%", maxWidth: CONTENT_MAX_WIDTH, gap: 12, flexShrink: 1 }}>
         {queue.length > 0 ? (
           <View style={{ gap: 8 }}>
-            {drain === "stopped" ? <Text style={{ color: colors.foregroundMuted, fontSize: ui(12) }}>Queue paused. Send a queued message now or send a new reply to resume.</Text> : null}
+            {drain === "stopped" ? <Text style={{ color: colors.foregroundMuted, fontSize: ui(12) }}>{t("chat.composer.queuePaused")}</Text> : null}
             {queue.map((item) => (
               <QueuedRow key={item.id} colors={colors} item={item} onEdit={() => editQueued(item)} onSendNow={() => void sendQueuedNow(item)} />
             ))}
@@ -570,7 +571,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
             ) : null}
             <TextInput
               ref={inputRef}
-              accessibilityLabel={`Message ${bot.name}`}
+              accessibilityLabel={t("chat.composer.placeholder", { bot: bot.name })}
               value={text}
               onChangeText={updateText}
               placeholder={placeholder}
@@ -610,7 +611,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
                     {loading ? <ActivityIndicator size="small" color={colors.accentForeground} /> : <Icon name="ArrowUp" size={buttonIconSize} color={colors.accentForeground} />}
                   </RoundButton>
                 ) : primary === "active" && canInterrupt ? (
-                  <RoundButton label={stopping ? "Canceling agent" : "Stop agent"} background={RED_600} disabled={stopping} onPress={() => void stop()}>
+                  <RoundButton label={stopping ? t("chat.composer.canceling") : t("chat.composer.stop")} background={RED_600} disabled={stopping} onPress={() => void stop()}>
                     {stopping ? <ActivityIndicator size="small" color="#ffffff" /> : <FilledSquare size={buttonIconSize} />}
                   </RoundButton>
                 ) : null}
@@ -625,7 +626,7 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
           onClose={() => setPasting(false)}
           onAttach={(pasted, title) => {
             if (agentId === null && (!pasteGuard.current?.() || isDraftCreationPending(drafts, draftKey))) {
-              toast.error("The chat changed while adding text. Add the attachment to the open thread.");
+              toast.error(t("chat.composer.chatChangedText"));
               return;
             }
             updateAttachments((current) => [...current, { kind: "text", id: newAttachmentId(), name: title, size: pasted.length, text: pasted }]);
@@ -640,11 +641,12 @@ function ChatComposer({ colors, bot, host, agentId, running, layout, keyboardOpe
 /** Paseo's "Add attachment" trigger: 28 round, Plus muted, foreground and surface2 on hover. */
 function AttachButton({ colors, anchorRef, iconSize, disabled, onPress }: { colors: Colors; anchorRef: RefObject<View | null>; iconSize: number; disabled: boolean; onPress(): void }) {
   const { hovered, hoverProps } = useHover();
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Add attachment"
-      {...tooltip("Add attachment")}
+      accessibilityLabel={t("chat.composer.addAttachment")}
+      {...tooltip(t("chat.composer.addAttachment"))}
       disabled={disabled}
       onPress={onPress}
       {...hoverProps}
@@ -682,6 +684,7 @@ function FilledSquare({ size }: { size: number }) {
 /** Paseo's queued message row: text over two lines, a pencil to edit and an accent arrow to send now. */
 function QueuedRow({ colors, item, onEdit, onSendNow }: { colors: Colors; item: QueuedMessage; onEdit(): void; onSendNow(): void }) {
   const label = item.text || item.attachments.map((attachment) => attachment.name).join(", ");
+  const t = useT();
   return (
     <View
       style={{
@@ -703,8 +706,8 @@ function QueuedRow({ colors, item, onEdit, onSendNow }: { colors: Colors; item: 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Edit queued message"
-          {...tooltip("Edit")}
+          accessibilityLabel={t("chat.composer.editQueued")}
+          {...tooltip(t("chat.composer.edit"))}
           onPress={onEdit}
           style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 }}
         >
@@ -712,8 +715,8 @@ function QueuedRow({ colors, item, onEdit, onSendNow }: { colors: Colors; item: 
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Send queued message now"
-          {...tooltip("Send now")}
+          accessibilityLabel={t("chat.composer.sendQueuedNow")}
+          {...tooltip(t("chat.composer.sendNow"))}
           onPress={onSendNow}
           style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent }}
         >
@@ -728,17 +731,18 @@ function QueuedRow({ colors, item, onEdit, onSendNow }: { colors: Colors; item: 
 function PasteTextSheet({ colors, onClose, onAttach }: { colors: Colors; onClose(): void; onAttach(text: string, title: string): void }) {
   const [text, setText] = useState("");
   const tokens = nativeTokens(colors);
+  const t = useT();
   return (
-    <Modal title="Paste text" open onOpenChange={(open) => !open && onClose()}>
+    <Modal title={t("chat.composer.pasteText")} open onOpenChange={(open) => !open && onClose()}>
       <Modal.Content>
         <SettingsCard>
-          <SettingsRow label="Text" hint="Pasted notes, an email, a log… sent alongside your message. Images and files can be attached from Paseo on desktop or the web.">
+          <SettingsRow label={t("chat.composer.text")} hint={t("chat.composer.pasteHint")}>
             <TextInput
-              accessibilityLabel="Text to attach"
+              accessibilityLabel={t("chat.composer.textToAttach")}
               value={text}
               onChangeText={setText}
               multiline
-              placeholder="Paste here"
+              placeholder={t("chat.composer.pasteHere")}
               placeholderTextColor={placeholderColor(colors)}
               style={{
                 width: "100%",
@@ -754,7 +758,7 @@ function PasteTextSheet({ colors, onClose, onAttach }: { colors: Colors; onClose
               }}
             />
           </SettingsRow>
-          <SettingsAction label="Attach it to the message" actionLabel="Attach" disabled={!text.trim()} onPress={() => onAttach(text, `Pasted text (${text.trim().split(/\s+/).length} words)`)} />
+          <SettingsAction label={t("chat.composer.attachToMessage")} actionLabel={t("chat.composer.attach")} disabled={!text.trim()} onPress={() => onAttach(text, `Pasted text (${text.trim().split(/\s+/).length} words)`)} />
         </SettingsCard>
       </Modal.Content>
     </Modal>
