@@ -420,7 +420,7 @@ export class RoutineScheduler {
   }
 
   private newChat(bot: Bot, routine: Routine, prompt: string, agentId: string, clientMessageId?: string): Promise<string> {
-    return startChat(this.host, this.relay, bot, { agentId, prompt, title: routine.name, labels: { [ROUTINE_LABEL]: routine.id }, ...(clientMessageId ? { clientMessageId } : {}) });
+    return startChat(this.host, this.relay, bot, { agentId, prompt, title: sharesChat(routine) ? routine.name : runTitle(routine.name, new Date()), labels: { [ROUTINE_LABEL]: routine.id }, ...(clientMessageId ? { clientMessageId } : {}) });
   }
 
   /** Whether the routine's ongoing chat can still take runs: false when it was archived, deleted or is no longer this routine's chat. */
@@ -670,4 +670,10 @@ export class RoutineScheduler {
     reply(run.status === "running" ? 202 : run.status === "skipped-busy" ? 429 : 500, { status: run.status, ...(run.agentId ? { chat: run.agentId } : {}), ...(run.error ? { error: run.error } : {}) });
     return true;
   }
+}
+
+/** A routine's runs share its name, so each run's chat leads with when it started (host time). */
+export function runTitle(name: string, at: Date): string {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${two(at.getMonth() + 1)}/${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())} ${name}`;
 }

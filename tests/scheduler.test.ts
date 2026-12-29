@@ -651,3 +651,10 @@ describe("the routine scheduler", () => {
     } finally { await writeFile(path, before); await f.close(); }
   });
 });
+
+describe("runTitle", () => {
+  it("leads with the run's local date and time", async () => {
+    const { runTitle } = await import("../server/scheduler");
+    expect(runTitle("Digest", new Date(2026, 11, 9, 8, 5))).toBe("12/09 08:05 Digest");
+  });
+});
